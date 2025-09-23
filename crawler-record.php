@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Crawler Record
  * Plugin URI:  https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/
- * Description: Are the most common search and chat (AI/LLM) bots able to access the pages on your website? Crawler Record can tell you the last time each of the most common search/chat bots visited —and which pages they looked at. 
- * Version:     0.5.0
+ * Description: Are the most common search and chat (AI/LLM) bots able to access the pages on your website? Crawler Record can tell you the last time each of the most common search/chat bots visited —and which pages at which they looked. 
+ * Version:     0.6.0
  * Requires at least: 6.0
  * Tested up to: 6.8
  * Requires PHP: 7.4
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'CRAWLER_RECORD_VERSION', '0.5.0' );
+define( 'CRAWLER_RECORD_VERSION', '0.6.0' );
 
 class Crawler_Record {
 
@@ -33,30 +33,36 @@ class Crawler_Record {
         'Google' => [
             'doc'   => 'https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers#googlebot',
             'items' => [
-                // Smartphone: allow Mobile or Android anywhere, and flexible Googlebot version
+                // Smartphone (Chromium): must include Googlebot + Chrome + Safari + Mobile + Android
                 'googlebot_smartphone' => [
                     'label'   => 'Googlebot Smartphone',
-                    'pattern' => '#^(?=.*\bGooglebot/\d+(?:\.\d+)?\b)(?=.*\b(?:Mobile|Android)\b)(?=.*\bChrome/\d)[\s\S]*$#i',
+                    'pattern' => '#^(?=.*\bGooglebot/\d+(?:\.\d+)?\b)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\bMobile\b)(?=.*\bAndroid\b)[\s\S]*$#i',
                 ],
-                // Desktop: flexible Googlebot version (may also match modern Chrome-like UA)
+
+                // Desktop (Chromium): must include Googlebot + AppleWebKit + Chrome + Safari, and NOT Mobile/Android
                 'googlebot_desktop' => [
                     'label'   => 'Googlebot Desktop',
-                    'pattern' => '#^(?=.*\bGooglebot/\d+(?:\.\d+)?\b)(?=.*\bChrome/\d)(?!.*\b(?:Mobile|Android)\b)[\s\S]*$#i',
+                    'pattern' => '#^(?=.*\bGooglebot/\d+(?:\.\d+)?\b)(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?!.*\b(?:Mobile|Android)\b)[\s\S]*$#i',
                 ],
-                // Short legacy form: allow http/https and flexible version
+
+                // Legacy (short): exact short form
+                // e.g. "Googlebot/2.1 (+http://www.google.com/bot.html)"
                 'googlebot_legacy' => [
                     'label'   => 'Googlebot Legacy',
-                    'pattern' => '#Googlebot/\d+(?:\.\d+)? \(\+https?://www\.google\.com/bot\.html\)#i',
+                    'pattern' => '#^Googlebot/\d+(?:\.\d+)?\s*\(\+https?://www\.google\.com/bot\.html\)\s*$#i',
                 ],
-                // Mozilla-compatible legacy: allow http/https and flexible version
+
+                // Legacy (Mozilla): exact Mozilla-compatible rare form (future-proof Mozilla/x.y)
+                // e.g. "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
                 'googlebot_legacy_mozilla' => [
                     'label'   => 'Googlebot Legacy (Mozilla)',
-                    'pattern' => '#^Mozilla/5\.0\s*\(compatible;\s*Googlebot/\d+(?:\.\d+)?;\s*\+https?://www\.google\.com/bot\.html\)\s*$#i',
+                    'pattern' => '#^Mozilla/\d+\.\d+\s*\(compatible;\s*Googlebot/\d+(?:\.\d+)?;\s*\+https?://www\.google\.com/bot\.html\)\s*$#i',
                 ],
-                // Not a crawler, but keep token match; allow flexible version and http/https
+
+                // Google-Extended is NOT an HTTP UA; keep only for robots checks (never matches)
                 'google_extended' => [
                     'label'   => 'Google-Extended (AI)',
-                    'pattern' => '#Google-Extended/\d+(?:\.\d+)?#i',
+                    'pattern' => '#(?!.)#',
                 ],
             ],
         ],
@@ -64,25 +70,27 @@ class Crawler_Record {
         'Bing' => [
             'doc'   => 'https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0',
             'items' => [
-                // Mobile: match bingbot token with Mobile or Android present
+                // Mobile: must contain bingbot + (Mobile|Android)
                 'bingbot_mobile' => [
                     'label'   => 'Bingbot Mobile',
-                    'pattern' => '#(?=.*bingbot/\d+(?:\.\d+)?)(?=.*(?:Mobile|Android)).*#i',
+                    'pattern' => '#^(?=.*\bbingbot/\d+(?:\.\d+)?\b)(?=.*\b(?:Mobile|Android)\b)[\s\S]*$#i',
                 ],
-                // Desktop: bingbot token without requiring Mobile; flexible version
+
+                // Desktop: Chromium-based; must contain bingbot + Chrome; forbid Mobile/Android
                 'bingbot_desktop' => [
                     'label'   => 'Bingbot Desktop',
-                    'pattern' => '#(?=.*bingbot/\d+(?:\.\d+)?)(?!.*(?:Mobile|Android)).*#i',
+                    'pattern' => '#^(?=.*\bbingbot/\d+(?:\.\d+)?\b)(?=.*\bChrome/\d)(?!.*\b(?:Mobile|Android)\b)[\s\S]*$#i',
                 ],
-                // Bing (Search, Chat, Copilot) service token; flexible version
+
+                // Search / Chat / Copilot: distinct UA (BingBot/1.x) and doc URL ".../bot.html"
                 'bing_search_chat' => [
                     'label'   => 'Bing (Search, Chat, and Copilot)',
-                    'pattern' => '#BingBot/\d+(?:\.\d+)?#i',
+                    'pattern' => '#^(?=.*\bBingBot/\d+(?:\.\d+)?\b)(?=.*\+https?://www\.bing\.com/bot\.html)(?!.*\bbingbot/\d)[\s\S]*$#i',
                 ],
             ],
         ],
 
-        'OpenAI' => [
+        'ChatGPT (OpenAI)' => [
             'doc'   => 'https://platform.openai.com/docs/bots/',
             'items' => [
                 'openai_oai_searchbot' => [
@@ -468,24 +476,21 @@ class Crawler_Record {
     /* ---------- Admin bar (front-end only) ---------- */
 
     public function admin_bar_node( $wp_admin_bar ) {
-        if ( ! is_user_logged_in() ) {
+        // Only for logged-in users on the front-end.
+        if ( ! is_user_logged_in() || is_admin() ) {
             return;
         }
 
         $admin_page_url = admin_url( 'admin.php?page=cls-crawler-record' );
 
-        // Always show the top-level link.
+        // Parent link
         $wp_admin_bar->add_node( [
             'id'    => 'dzcr_crawler_record',
             'title' => 'Crawler Record',
             'href'  => $admin_page_url,
         ] );
 
-        // In wp-admin: show only the parent link, no dropdown.
-        if ( is_admin() ) {
-            return;
-        }
-
+        // Children (groups & agents) — unchanged from your current implementation.
         $add_children = function( $parent_id, $context ) use ( $wp_admin_bar ) {
             foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
                 $group_node_id = 'dzcr_crawler_group_' . sanitize_key( $group_label ) . '_' . $parent_id;
@@ -497,11 +502,9 @@ class Crawler_Record {
                 ] );
 
                 foreach ( $wrap['items'] as $key => $_def ) {
-                    // Skip Google-Extended in the Admin Bar.
                     if ( 'google_extended' === $key ) {
-                        continue;
+                        continue; // do not show Google-Extended in admin bar
                     }
-
                     $label = $this->get_label_for_key( $key );
 
                     if ( isset( $context['type'] ) && 'post' === $context['type'] ) {
@@ -534,7 +537,6 @@ class Crawler_Record {
         }
     }
 
-
     /* ---------- Admin page ---------- */
 
     public function register_admin_page() {
@@ -544,7 +546,7 @@ class Crawler_Record {
             'manage_options',
             'cls-crawler-record',
             [ $this, 'render_admin_page' ],
-            'dashicons-update',
+            'dashicons-search',
             80
         );
     }
@@ -572,7 +574,14 @@ class Crawler_Record {
 
         $home_path = apply_filters( 'dzcr_admin_home_path', '/' );
 
-        echo '<p style="margin-top:10px;">' . esc_html__( 'Shows each tracked user agent, the most recent time it accessed the site, and the last page it accessed. Robots status evaluates the configured home path against robots.txt (no network request). Click “Last UA string” to view the exact user-agent of the latest hit for that agent.', 'crawler-record' ) . '</p>';
+        echo '<p style="margin-top:10px;">' . esc_html__( 'Shows each tracked user agent, the most recent time it accessed the site, and the last page it accessed. Robots status evaluates the configured home path against robots.txt. Click “Last UA string” to view the exact user-agent of the latest hit for that agent.', 'crawler-record' ) . '</p>';
+        echo '<p style="margin-top:10px;">' . esc_html__( 'PLEASE NOTE: this only shows information from the time you install the plugin going forward, but not historical data. Consequently it can take days or weeks to see data from each user agent in this report- depending upon the popularity of your website.', 'crawler-record' ) . '</p>';
+        echo '<p style="margin-top:10px;">' . sprintf(
+            /* translators: %s: URL to explanation of the plugun on the developer's website. */
+            esc_html__( 'Learn %s.', 'crawler-record' ),
+            '<a href="' . esc_url( 'https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/' ) . '" target="_blank"><strong>' . esc_html__( 'how to use this plugin', 'crawler-record' ) . '</strong></a>'
+        ) . '</p>';
+
 
         echo '<table class="widefat striped">';
         echo '<thead><tr>';
@@ -585,7 +594,7 @@ class Crawler_Record {
         foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
             $doc    = isset( $wrap['doc'] ) ? $wrap['doc'] : null;
             $header = $doc
-                ? '<a href="' . esc_url( $doc ) . '" target="_blank" rel="noopener noreferrer" style="color:#fff;">' . esc_html( $group_label ) . '</a>'
+                ? '<a href="' . esc_url( $doc ) . '" target="_blank" rel="noopener noreferrer" style="color:#fff;text-decoration: underline;">' . esc_html( $group_label ) . '</a>'
                 : esc_html( $group_label );
 
             echo '<tr><td colspan="4" style="background:#23282d;color:#fff;font-weight:600;">' . wp_kses_post( $header ) . '</td></tr>';
@@ -830,7 +839,7 @@ class Crawler_Record {
             return '<strong>' . esc_html( $human ) . '</strong><br><span style="color:#666;">'
                 . esc_html( $local ) . '.' . esc_html( $micro ) . '</span>';
         }
-        return '<em>' . esc_html__( 'Not Seen', 'crawler-record' ) . '</em>';
+        return '<em>' . esc_html__( 'Not Yet', 'crawler-record' ) . '</em>';
     }
 
     private function format_admin_bar_line( $label, $ts, $suffix = '' ) {
@@ -844,7 +853,7 @@ class Crawler_Record {
             $local  = $this->format_site_tz( $sec, $format );
             return $label_html . ' — ' . esc_html( $human ) . ' (' . esc_html( $local ) . '.' . esc_html( $micro ) . ')';
         }
-        return $label_html . ' — ' . esc_html__( 'Not Seen', 'crawler-record' );
+        return $label_html . ' — ' . esc_html__( 'Not Yet', 'crawler-record' );
     }
 
     private function format_context_cell_url_only( $latest ) {
@@ -958,8 +967,12 @@ class Crawler_Record {
     /* ---------- Plugins list link ---------- */
 
     public function plugin_action_links( $links ) {
-        $url = admin_url( 'admin.php?page=cls-crawler-record' );
-        $links[] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'crawler-record' ) . '</a>';
+        $settings_url = admin_url( 'admin.php?page=cls-crawler-record' );
+        $docs_url     = 'https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/';
+
+        $links[] = '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings', 'crawler-record' ) . '</a>';
+        $links[] = '<a href="' . esc_url( $docs_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Documentation', 'crawler-record' ) . '</a>';
+
         return $links;
     }
 }
