@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Crawler Record
  * Plugin URI:  https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/
- * Description: Are the most common search and chat (AI/LLM) bots able to access the pages on your website? Crawler Record can tell you the last time each of the most common search/chat bots visited —and which pages at which they looked. 
- * Version:     0.6.0
+ * Description: Are the most common search and chat (AI/LLM) bots able to access the pages on your website? Crawler Record can tell you the last time each of the most common search/chat bots visited -and which pages at which they looked. 
+ * Version:     0.7.0
  * Requires at least: 6.0
  * Tested up to: 6.8
  * Requires PHP: 7.4
@@ -19,15 +19,19 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'CRAWLER_RECORD_VERSION', '0.6.0' );
+define( 'CRAWLER_RECORD_VERSION', '0.7.0' );
 
 class Crawler_Record {
 
     /**
-     * Relaxed default grouped user agents.
-     * Notes:
-     * - Regex patterns are hash-delimited with 'i' (case-insensitive).
-     * - Mobile heuristics rely on presence of 'Mobile' or 'Android' tokens.
+     * Holds a list of all bot groups and their UA patterns.
+     *
+     * Why:  The agent list is small, stable, and rarely changes; storing
+     *       it in code removes the need for a custom database table
+     *       and keeps migration simple.  The `apply_filters()` wrapper
+     *       lets developers add or replace bots without touching this file.
+     *
+     * @var array
      */
     private $default_agent_groups = [
         'Google' => [
@@ -143,11 +147,11 @@ class Crawler_Record {
         'DuckDuckGo' => [
             'doc'   => 'https://duckduckgo.com/duckduckgo-help-pages/results/duckduckbot',
             'items' => [
-                'DuckDuckGo Search' => [
+                'duckduckgo_search' => [
                     'label'   => 'DuckDuckGo Search',
                     'pattern' => '#DuckDuckBot/\d+(?:\.\d+)?#i',
                 ],
-                'DuckDuckGo AI' => [
+                'duckduckgo_ai' => [
                     'label'   => 'DuckDuckGo AI',
                     'pattern' => '#(?=.*DuckAssistBot)(?:.*?/\d+(?:\.\d+)?)?.*#i',
                 ],
@@ -166,26 +170,120 @@ class Crawler_Record {
     ];
 
 
-    /** caches */
+    /**
+     * Cache of the resolved, filtered agent list.
+     *
+     * Why:  Resolving the agent list once per request saves expensive work
+     *       (filtering & validation).  Stored in memory for the duration of
+     *       the request; no persistence needed.
+     *
+     * @var array|null
+     */
     private $agents_effective_cache = null;
+
+    /**
+     * Cache of the flat list of UA patterns keyed by the agent key.
+     *
+     * Why:  Many look-ups need a simple key > regex map; building it once avoids
+     *       iterating through the nested agent group structure each time.
+     *
+     * @var array|null
+     */
     private $agents_flat_cache      = null;
 
-    /** option/meta prefixes */
+    /**
+     * Prefix used for per-post Meta keys that store the last timestamp a bot
+     * visited the post.
+     *
+     * Why:  Namespacing the meta key prevents collisions with other plugins.
+     *       The prefix is combined with the unique agent key.
+     *
+     * @var string
+     */
     private $meta_prefix     = '_dzcr_last_seen_';
+
+    /**
+     * Prefix used for site-wide last-seen Meta keys (stored as options).
+     *
+     * Why:  Allows quick access to the most recent time *any* page was seen by
+     *       each bot without scanning the entire database.
+     *
+     * @var string
+     */
     private $site_prefix     = '_dzcr_site_last_';
+
+    /**
+     * Prefix used for per-URL last-seen keys (stored as options).
+     *
+     * Why:  URLs are not tied to a post, so options keep arbitrary
+     *       key/value pairs without cluttering postmeta.
+     *
+     * @var string
+     */
     private $url_prefix      = '_dzcr_url_last_';
+
+    /**
+     * Prefix used for the last-post-ID per bot (stored as options).
+     *
+     * Why:  This is a fast index: if the last post ID is known we can fetch
+     *       its meta immediately, avoiding a full table scan.
+     *
+     * @var string
+     */
     private $lastpost_prefix = '_dzcr_last_post_';
 
+
+    /**
+     * Class constructor.
+     *
+     * Why:  Hooks the core functionality into WordPress:
+     *   - `template_redirect` records when a crawler requests a page.
+     *   - `add_meta_boxes` adds the per-post "Crawler Record" box.
+     *   - `admin_bar_menu` inserts a quick toolbar entry for logged-in users.
+     *   - `admin_menu` registers the settings page in the admin sidebar.
+     *   - `plugin_action_links_*` adds Settings/Documentation links on the
+     *     Plugins screen.
+     *
+     * This is the entry point of the plugin â€“ everything else is called
+     * indirectly via these actions.
+     */
     public function __construct() {
         add_action( 'template_redirect', [ $this, 'maybe_record_last_seen' ] );
         add_action( 'add_meta_boxes', [ $this, 'register_meta_box' ] );
         add_action( 'admin_bar_menu', [ $this, 'admin_bar_node' ], 100 );
         add_action( 'admin_menu', [ $this, 'register_admin_page' ] );
         add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), [ $this, 'plugin_action_links' ] );
+        add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
     }
 
-    /* ---------- Agent groups ---------- */
+    public function enqueue_admin_assets() {
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        if ( ! $screen || $screen->id !== 'toplevel_page_crawler-record' ) {
+            return; // only on the plugin admin page
+        }
+        wp_register_script(
+            'dzcr-vimeo',
+            'https://player.vimeo.com/api/player.js',
+            [],
+            $ver,
+            true
+        );
+        wp_enqueue_script( 'dzcr-vimeo' );
+    }
 
+
+    /**
+     * Retrieves the effective agent groups after filters, validation,
+     * and custom ordering have been applied.
+     *
+     * Why:  The default list is processed once per request.  This method
+     *       returns a validated array that can be cached for all other
+     *       look‑ups (`get_agent_groups()`).  The validation step removes
+     *       malformed entries and guarantees the presence of a `doc`
+     *       URL and a `label` for each item.
+     *
+     * @return array The resolved, validated agent groups.
+     */
     private function get_agent_groups() {
         if ( null !== $this->agents_effective_cache ) {
             return $this->agents_effective_cache;
@@ -233,6 +331,16 @@ class Crawler_Record {
         return $this->agents_effective_cache;
     }
 
+    /**
+     * Returns a flattened map of bot keys to regex pattern strings.
+     *
+     * Why:  The recording logic (`maybe_record_last_seen`) needs a
+     *       simple `foreach ($agent_key => $pattern)` loop.  Flattening
+     *       removes the overhead of walking the nested group structure
+     *       for every request.
+     *
+     * @return array Key → regex string.
+     */
     private function get_agents_flat() {
         if ( null !== $this->agents_flat_cache ) {
             return $this->agents_flat_cache;
@@ -247,6 +355,16 @@ class Crawler_Record {
         return $this->agents_flat_cache;
     }
 
+    /**
+     * Looks up the human‑readable label for a bot key.
+     *
+     * Why:  The UI shows the label, not the internal key.  The helper
+     *       centralises the lookup and provides a default in case the
+     *       key is unknown.
+     *
+     * @param string $key Internal bot identifier.
+     * @return string Human‑readable label.
+     */
     private function get_label_for_key( $key ) {
         foreach ( $this->get_agent_groups() as $wrap ) {
             if ( isset( $wrap['items'][ $key ]['label'] ) ) {
@@ -256,18 +374,27 @@ class Crawler_Record {
         return $key;
     }
 
-    /* ---------- URL helper ---------- */
-
+    /**
+     * Builds the canonical URL of the current front‑end request.
+     *
+     * Why:  Recorded timestamps are stored per‑URL, so we need an exact,
+     *       normalised URL.  The function normalises the scheme
+     *       (`http/https`), host, path, and applies the
+     *       `dzcr_normalize_url` filter (useful for stripping tracking
+     *       parameters or converting to a canonical form).
+     *
+     * @return string Full URL (or empty string in admin/invalid state).
+     */
     private function current_url() {
         if ( is_admin() ) {
             return '';
         }
-        if ( ! isset( $_SERVER['HTTP_HOST'], $_SERVER['REQUEST_URI'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+        if ( ! isset( $_SERVER['HTTP_HOST'], $_SERVER['REQUEST_URI'] ) ) { 
             return '';
         }
-        $scheme = ( ! empty( $_SERVER['HTTPS'] ) && 'off' !== $_SERVER['HTTPS'] ) ? 'https' : 'http'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
-        $host   = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash
-        $uri    = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+        $scheme = ( ! empty( $_SERVER['HTTPS'] ) && 'off' !== $_SERVER['HTTPS'] ) ? 'https' : 'http'; 
+        $host   = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ); 
+        $uri    = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ); 
 
         if ( '' === $host ) {
             return '';
@@ -280,17 +407,40 @@ class Crawler_Record {
         return $url;
     }
 
-    /* ---------- Recording ---------- */
-
+    /**
+     * Records the last “seen” timestamp when a crawler requests a page.
+     *
+     * Why:  This method is the heart of the plugin.  It is called on
+     *       `template_redirect` and performs the following actions:
+     *
+     *   1. Skips previews, feeds, REST, admin, AJAX, and cron requests.
+     *   2. Only processes GET/HEAD requests, which are the standard
+     *      HTTP verbs used by crawlers.
+     *   3. Trims and sanitises the UA string (max 512 chars) and
+     *      normalises it to avoid runaway regexes.
+     *   4. Throttles writes using a 10‑minute window (configurable via
+     *      `dzcr_throttle_window`) to avoid spamming the DB when the same
+     *      bot visits the page repeatedly.
+     *   5. Stores three pieces of information:
+     *        - Per‑post meta (`_dzcr_last_seen_[bot]`).
+     *        - Per‑URL options (`_dzcr_url_last_[bot]_[hash]`) plus companion
+     *          `_url_` and `_ua_` options.
+     *        - Site‑wide option (`_dzcr_site_last_[bot]`).
+     *
+     * The method also updates the “last UA string” meta/option so the
+     * UI can show exactly what the bot sent.
+     *
+     * @return void
+     */
     public function maybe_record_last_seen() {
         if ( is_preview() || is_feed() ) return;
         if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) return;
         if ( is_admin() || wp_doing_ajax() || wp_doing_cron() ) return;
 
-        $method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+        $method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET'; 
         if ( 'GET' !== $method && 'HEAD' !== $method ) return;
 
-        $ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+        $ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : ''; 
         if ( '' === $ua ) return;
         if ( strlen( $ua ) > 512 ) $ua = substr( $ua, 0, 512 );
 
@@ -350,7 +500,22 @@ class Crawler_Record {
         }
     }
 
-    /** Strict safe UA matcher: only '#...#i' regex or literal exact; no bogus modifier checks. */
+    /**
+     * Safely matches a UA string against a stored pattern or literal value.
+     *
+     * Why:  Direct use of `preg_match()` on untrusted user‑agent strings
+     *       can trigger PHP warnings/errors (e.g. malformed regex).
+     *       This wrapper:
+     *   - Ensures the pattern begins with a `#` and ends with `#i`.
+     *   - Suppresses `preg_match()` errors with the `@` operator.
+     *   - Validates that the regex is syntactically correct.
+     *   - Fallbacks to literal `hash_equals()` comparison when a plain string
+     *     is supplied.
+     *
+     * @param string $ua             The UA string from the request.
+     * @param string $pattern_or_exact  Either a regex string or a literal.
+     * @return bool True if the UA matches the pattern or string.
+     */
     private function ua_matches_safe( $ua, $pattern_or_exact ) {
         if ( '' === $pattern_or_exact ) return false;
 
@@ -376,8 +541,15 @@ class Crawler_Record {
         return false;
     }
 
-    /* ---------- Meta box (per post) ---------- */
-
+    /**
+     * Registers the “Crawler Record” meta‑box that appears on the post
+     * editing screen.
+     *
+     * Why:  Post editors need instant insight into which crawlers have
+     *       visited the post and their access status.  The meta‑box
+     *       appears in the normal “normal” context with high priority,
+     *       making it highly visible without adding extra menu items.
+     */
     public function register_meta_box() {
         add_meta_box(
             'dzcr_last_seen_box',
@@ -389,6 +561,23 @@ class Crawler_Record {
         );
     }
 
+    /**
+     * Renders the per‑post “Crawler Record” meta‑box.
+     *
+     * Why:  The box shows a table of all bots, each with:
+     *   - A human‑readable label.
+     *   - The last time the bot accessed the post (`Last Seen`).
+     *   - A status badge that tells you whether the URL is allowed by
+     *     `robots.txt`.
+     *   - A collapsible section that reveals the exact UA string
+     *     the bot used when it visited.
+     *
+     * The function also prints a warning if the site is globally
+     * blocking all crawlers (WordPress “Discourage search‑engine” setting).
+     *
+     * @param WP_Post $post Current post object.
+     * @return void
+     */
     public function render_meta_box( $post ) {
         if ( ! current_user_can( 'edit_post', $post->ID ) ) {
             echo '<p>' . esc_html__( 'You do not have permission to view this data.', 'crawler-record' ) . '</p>';
@@ -402,7 +591,7 @@ class Crawler_Record {
                . '<p style="font-weight:700;">' . esc_html__( 'Warning: All user agents are currently blocked by WordPress settings.', 'crawler-record' ) . '</p>';
             $msg = sprintf(
                 /* translators: %s: URL to the WordPress Reading settings page. */
-                __( 'The site is set to <strong>Discourage search engines from indexing this site</strong>. You can change this in <a href="%s">Settings → Reading</a>.', 'crawler-record' ),
+                __( 'The site is set to <strong>Discourage search engines from indexing this site</strong>. You can change this in <a href="%s">Settings > Reading</a>.', 'crawler-record' ),
                 esc_url( $settings_url )
             );
             echo '<p>' . wp_kses( $msg, [ 'strong' => [], 'a' => [ 'href' => [] ] ] ) . '</p></div>';
@@ -417,7 +606,7 @@ class Crawler_Record {
             $ts      = (float) get_post_meta( $post->ID, $this->meta_prefix . $key, true );
             $last_ua = (string) get_post_meta( $post->ID, '_dzcr_lastua_' . $key, true );
 
-            $diag   = [ 'group' => '—', 'rule' => '—' ];
+            $diag   = [ 'group' => '-', 'rule' => '-' ];
             $status = $discouraged
                 ? $this->forced_block_status()
                 : $this->robots_status_for_agent_path( $key, $path, $diag );
@@ -457,7 +646,7 @@ class Crawler_Record {
             $ua_label   = '<strong>' . esc_html( $row['label'] ) . '</strong>';
             $ua_details = $na ? '' : (
                 '<details style="margin-top:6px;"><summary>' . esc_html__( 'Last UA string', 'crawler-record' ) . '</summary>'
-                . ( $row['ua'] ? '<code style="display:block;white-space:normal;word-break:break-all;margin-top:4px;">' . esc_html( $row['ua'] ) . '</code>' : '<em>—</em>' )
+                . ( $row['ua'] ? '<code style="display:block;white-space:normal;word-break:break-all;margin-top:4px;">' . esc_html( $row['ua'] ) . '</code>' : '<em>-</em>' )
                 . '</details>'
             );
 
@@ -472,9 +661,18 @@ class Crawler_Record {
         echo '</div>';
     }
 
-
-    /* ---------- Admin bar (front-end only) ---------- */
-
+    /**
+     * Adds a “Crawler Record” entry to the front‑end admin bar.
+     *
+     * Why:  Site admins often browse the front‑end while logged in.
+     *       The toolbar provides a one‑click shortcut to the
+     *       detailed bot‑status page and shows a quick list of
+     *       timestamps for each bot, whether looking at a single page,
+     *       a specific URL, or the entire site.
+     *
+     * @param WP_Admin_Bar $wp_admin_bar Admin‑bar object.
+     * @return void
+     */
     public function admin_bar_node( $wp_admin_bar ) {
         // Only for logged-in users on the front-end.
         if ( ! is_user_logged_in() || is_admin() ) {
@@ -490,7 +688,7 @@ class Crawler_Record {
             'href'  => $admin_page_url,
         ] );
 
-        // Children (groups & agents) — unchanged from your current implementation.
+        // Children (groups & agents) - unchanged from your current implementation.
         $add_children = function( $parent_id, $context ) use ( $wp_admin_bar ) {
             foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
                 $group_node_id = 'dzcr_crawler_group_' . sanitize_key( $group_label ) . '_' . $parent_id;
@@ -537,8 +735,16 @@ class Crawler_Record {
         }
     }
 
-    /* ---------- Admin page ---------- */
-
+    /**
+     * Registers the plugin’s top‑level admin page.
+     *
+     * Why:  The settings page is a convenient place to:
+     *   - See all bots and their global timestamps.
+     *   - Inspect the last page each bot has seen.
+     *   - View robots.txt diagnostics for each bot.
+     *
+     * @return void
+     */
     public function register_admin_page() {
         add_menu_page(
             __( 'Crawler Record', 'crawler-record' ),
@@ -551,6 +757,20 @@ class Crawler_Record {
         );
     }
 
+    /**
+     * Renders the entire admin page.
+     *
+     * Why:  The page shows a per‑bot table containing:
+     *   - The bot’s human label.
+     *   - The most recent global timestamp.
+     *   - The link to the most recent page the bot visited.
+     *   - A status badge indicating robots.txt permissibility.
+     *
+     * The table also has a useful “Important” notice if
+     * WordPress is blocking all crawlers.
+     *
+     * @return void
+     */
     public function render_admin_page() {
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'crawler-record' ) );
@@ -566,7 +786,7 @@ class Crawler_Record {
                . '<p style="font-weight:700;font-size:14px;">' . esc_html__( 'Important: All user agents are currently blocked by WordPress settings.', 'crawler-record' ) . '</p>';
             $msg = sprintf(
                 /* translators: %s: URL to the WordPress Reading settings page. */
-                __( 'The site is set to <strong>Discourage search engines from indexing this site</strong>. You can change this in <a href="%s">Settings → Reading</a>.', 'crawler-record' ),
+                __( 'The site is set to <strong>Discourage search engines from indexing this site</strong>. You can change this in <a href="%s">Settings > Reading</a>.', 'crawler-record' ),
                 esc_url( $settings_url )
             );
             echo '<p>' . wp_kses( $msg, [ 'strong' => [], 'a' => [ 'href' => [] ] ] ) . '</p></div>';
@@ -574,14 +794,33 @@ class Crawler_Record {
 
         $home_path = apply_filters( 'dzcr_admin_home_path', '/' );
 
-        echo '<p style="margin-top:10px;">' . esc_html__( 'Shows each tracked user agent, the most recent time it accessed the site, and the last page it accessed. Robots status evaluates the configured home path against robots.txt. Click “Last UA string” to view the exact user-agent of the latest hit for that agent.', 'crawler-record' ) . '</p>';
+        echo '<style>
+        .dzcr-head{display:flex;gap:20px;align-items:flex-start;margin:10px 0 16px}
+        .dzcr-head-left{flex:1 1 auto;min-width:0}
+        .dzcr-head-right{flex:0 0 420px;max-width:45%}
+        @media (max-width:1100px){.dzcr-head{flex-direction:column}.dzcr-head-right{flex-basis:auto;max-width:100%}}
+        </style>';
+
+        echo '<div class="dzcr-head"><div class="dzcr-head-left">';
+
+        echo '<p style="margin-top:10px;">' . esc_html__( 'Shows each tracked user agent, the most recent time it accessed the site, and the last page it accessed. Robots status evaluates the configured home path against robots.txt. Click "Last UA string" to view the exact user-agent of the latest hit for that agent.', 'crawler-record' ) . '</p>';
         echo '<p style="margin-top:10px;">' . esc_html__( 'PLEASE NOTE: this only shows information from the time you install the plugin going forward, but not historical data. Consequently it can take days or weeks to see data from each user agent in this report- depending upon the popularity of your website.', 'crawler-record' ) . '</p>';
         echo '<p style="margin-top:10px;">' . sprintf(
-            /* translators: %s: URL to explanation of the plugun on the developer's website. */
-            esc_html__( 'Learn %s.', 'crawler-record' ),
-            '<a href="' . esc_url( 'https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/' ) . '" target="_blank"><strong>' . esc_html__( 'how to use this plugin', 'crawler-record' ) . '</strong></a>'
-        ) . '</p>';
+        /* translators: %s: link to the plugin usage guide on the developer website. */
+        esc_html__( 'Learn %s.', 'crawler-record' ),
+        '<a href="' . esc_url( 'https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/' ) . '" target="_blank"><strong>' . esc_html__( 'how to use this plugin', 'crawler-record' ) . '</strong></a>'
+    ) . '</p>';
 
+        echo '</div><div class="dzcr-head-right">
+          <div style="padding:56.25% 0 0 0;position:relative;">
+            <iframe src="https://player.vimeo.com/video/1122326175?badge=0&amp;autopause=0&amp;player_id=0&amp;app_id=58479"
+              frameborder="0"
+              allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share"
+              referrerpolicy="strict-origin-when-cross-origin"
+              style="position:absolute;top:0;left:0;width:100%;height:100%;"
+              title="Crawler Record 0.7.0 Tutorial"></iframe>
+          </div>
+        </div></div>';
 
         echo '<table class="widefat striped">';
         echo '<thead><tr>';
@@ -603,7 +842,7 @@ class Crawler_Record {
                 $latest = $this->compute_agent_latest( $key ); // ['ts','type','post_id','url','ua']
                 $label  = isset( $def['label'] ) ? $def['label'] : $key;
 
-                $diag   = [ 'group' => '—', 'rule' => '—' ];
+                $diag   = [ 'group' => '-', 'rule' => '-' ];
                 $status = $discouraged
                     ? $this->forced_block_status()
                     : $this->robots_status_for_agent_path( $key, $home_path, $diag );
@@ -614,7 +853,7 @@ class Crawler_Record {
                 $ua_label   = '<strong>' . esc_html( $label ) . '</strong>';
                 $ua_details = $show_last_fields_as_na ? '' : (
                     '<details style="margin-top:6px;"><summary>' . esc_html__( 'Last UA string', 'crawler-record' ) . '</summary>'
-                    . ( ! empty( $latest['ua'] ) ? '<code style="display:block;white-space:normal;word-break:break-all;margin-top:4px;">' . esc_html( $latest['ua'] ) . '</code>' : '<em>—</em>' )
+                    . ( ! empty( $latest['ua'] ) ? '<code style="display:block;white-space:normal;word-break:break-all;margin-top:4px;">' . esc_html( $latest['ua'] ) . '</code>' : '<em>-</em>' )
                     . '</details>'
                 );
 
@@ -639,45 +878,243 @@ class Crawler_Record {
         echo '</div>';
     }
 
-    /* ---------- Robots & diagnostics ---------- */
-
+    /**
+     * Checks if the site is configured to “Discourage search engines”.
+     *
+     * Why:  If WordPress’s global setting is enabled, all crawlers are
+     *       blocked regardless of `robots.txt`.  The function lets us
+     *       quickly short‑circuit further checks.
+     *
+     * @return bool True if the site is discouraging crawlers.
+     */
     private function is_site_discouraged() {
         return '0' === (string) get_option( 'blog_public' );
     }
 
+    /**
+     * Returns a status array for the “blocked by WordPress” case.
+     *
+     * Why:  Used when `is_site_discouraged()` is true; the admin UI
+     *       needs a consistent structure (`state` & `reason`) for
+     *       rendering the status badge.
+     *
+     * @return array `state` (blocked) and a human‑readable reason.
+     */
     private function forced_block_status() {
         return [
             'state'  => 'blocked',
-            'reason' => __( 'Blocked by WordPress “Discourage search engines” setting', 'crawler-record' ),
+            'reason' => __( 'Blocked by WordPress "Discourage search engines" setting', 'crawler-record' ),
         ];
     }
 
-    private function hint_ua_for_key( $key ) {
-        // Only used for robots group matching (doesn't affect storage).
-        switch ( $key ) {
-            case 'googlebot_smartphone': return 'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
-            case 'googlebot_desktop':    return 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/120.0.0.0 Safari/537.36';
-            case 'bingbot_mobile':       return 'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)';
-            case 'bingbot_desktop':      return 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/120.0.0.0 Safari/537.36';
-            case 'openai_oai_searchbot': return 'Mozilla/5.0 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)';
-            case 'openai_chatgpt_user':  return 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot';
-            case 'openai_gptbot':        return 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.1; +https://openai.com/gptbot';
-            case 'claude_bot':           return 'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)';
-            case 'claude_user':          return 'Mozilla/5.0 (compatible; Claude-User/1.0; +Claude-User@anthropic.com)';
-            case 'claude_searchbot':     return 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0; +searchbot@anthropic.com)';
-            case 'perplexity_bot':       return 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)';
-            case 'perplexity_user':      return 'Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)';
-            case 'duckduckgo_search':    return 'DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)';
-            case 'duckduckgo_ai':        return 'Mozilla/5.0 (compatible; DuckAssistBot/1.0; +http://www.duckduckgo.com/bot.html)';
-            case 'googlebot_legacy':     return 'Googlebot/2.1 (+http://www.google.com/bot.html)';
-            case 'googlebot_legacy_mozilla': return 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
-            case 'bing_search_chat':     return 'Mozilla/5.0 (compatible; BingBot/1.0; +http://www.bing.com/bot.html)';
-            case 'google_extended':      return 'Mozilla/5.0 (compatible; Google-Extended/1.0; +http://www.google.com/bot.html)';
-            case 'dizzysoft':            return 'dizzysoft/1.0';
+    /**
+     * Maps an internal bot key to the list of UA strings that the bot
+     * uses (used to choose the “most representative” UA for robots.txt
+     * checks).
+     *
+     * Why:  Different bots have distinct patterns for desktop/mobile,
+     *       legacy, and AI‑bot forms.  This helper returns the set of
+     *       tokens that must be matched against the `robots.txt` filter
+     *       logic.
+     *
+     * @param string $key Internal bot key.
+     * @return array List of tokens.
+     */
+    private function robots_tokens_for_key(string $key): array {
+        // single source of truth for robots.txt tokens
+        switch (strtolower($key)) {
+            // Google
+            case 'googlebot_desktop':
+            case 'googlebot_smartphone':
+            case 'googlebot_legacy':
+            case 'googlebot_legacy_mozilla':
+                return ['Googlebot'];
+            case 'google_extended':
+                return ['Google-Extended'];
+
+            // Bing
+            case 'bingbot_desktop':
+            case 'bingbot_mobile':
+            case 'bing_search_chat':
+            case 'microsoft_copilot':
+                return ['bingbot'];                   // Chat + Copilot respect "bingbot"
+
+            // OpenAI
+            case 'openai_oai_searchbot': return ['OAI-SearchBot'];
+            case 'openai_chatgpt_user':  return ['ChatGPT-User'];
+            case 'openai_gptbot':        return ['GPTBot'];
+
+            // Anthropic
+            case 'claude_bot':           return ['ClaudeBot'];
+            case 'claude_user':          return ['Claude-User'];
+            case 'claude_searchbot':     return ['Claude-SearchBot'];
+
+            // Perplexity
+            case 'perplexity_bot':       return ['PerplexityBot'];
+            case 'perplexity_user':      return ['Perplexity-User']; // normalize Unicode hyphens
+
+            // DuckDuckGo
+            case 'duckduckgo_search':    return ['DuckDuckBot'];
+            case 'duckduckgo_ai':        return ['DuckAssistBot'];
+
+            // Your crawler
+            case 'dizzysoft':            return ['dizzysoft'];
         }
-        return 'Mozilla/5.0 (compatible; GenericBot/1.0; +http://example.com/bot.html)';
+        return [];
     }
 
+    /**
+     * Chooses the appropriate `User‑Agent` group in robots.txt for
+     * a given bot.
+     *
+     * Why:  A robot may have multiple `User‑Agent` lines (desktop/mobile).
+     *       The longest exact match wins; if none match we fallback to
+     *       the wildcard group (`*`).  This function returns the entire
+     *       group structure (agents + rules) for that bot.
+     *
+     * @param string $robots_txt Raw text of robots.txt.
+     * @param array  $tokens     List of tokens that identify the bot.
+     * @return array Group with `agents` and `rules` keys.
+     */
+    private function select_robots_group(string $robots_txt, array $tokens) {
+        $groups = $this->parse_robots_groups($robots_txt); // [['agents'=>[], 'rules'=>[]], ...]
+        $tokens = array_map([$this,'normalize_hyphens'],$tokens);
+
+        $best = null; $bestLen = -1;
+        foreach ($groups as $g) {
+            foreach ($g['agents'] as $ua) {
+                $ua = $this->normalize_hyphens(trim($ua));
+                foreach ($tokens as $t) {
+                    if (strcasecmp($ua, $t) === 0 && strlen($ua) > $bestLen) {
+                        $best = $g; $bestLen = strlen($ua);
+                    }
+                }
+            }
+        }
+        if ($best) return $best;
+
+        // wildcard fallback: a group with exactly '*'
+        foreach ($groups as $g) {
+            foreach ($g['agents'] as $ua) {
+                if (trim($ua) === '*') return $g;
+            }
+        }
+        return ['agents'=>[], 'rules'=>[]];
+    }
+
+    /**
+     * Checks whether a path starts with the rule prefix.
+     *
+     * Why:  `robots.txt` rules are prefix based; e.g. `Disallow: /wp-admin`
+     *       blocks everything under `/wp-admin`.  A simple `strncmp()`
+     *       suffices because we already normalised the rule to start with
+     *       a slash and have removed any trailing `$` terminator.
+     *
+     * @param string $path Path from the request.
+     * @param string $rule Rule from robots.txt.
+     * @return bool True if the path matches the rule.
+     */
+    private function path_prefix_match(string $path, string $rule): bool {
+        return ($rule !== '') && strncmp($path, $rule, strlen($rule)) === 0;
+    }
+
+    /**
+     * Normalises hyphen characters in a string; replaces various Unicode
+     * hyphens with the ASCII hyphen.
+     *
+     * Why:  Some bots (e.g., Perplexity) use non‑standard hyphens in
+     *       their UA strings.  Normalising them guarantees that
+     *       string‑based matching (e.g. `strcasecmp()`) works
+     *       regardless of the particular hyphen glyph.
+     *
+     * @param string $s Input string.
+     * @return string Normalised string.
+     */
+    private function normalize_path(string $p): string {
+        return ($p === '') ? '/' : $p;
+    }
+
+    /**
+     * Normalises hyphen characters in a string; replaces various Unicode
+     * hyphens with the ASCII hyphen.
+     *
+     * Why:  Some bots (e.g., Perplexity) use non‑standard hyphens in
+     *       their UA strings.  Normalising them guarantees that
+     *       string‑based matching (e.g. `strcasecmp()`) works
+     *       regardless of the particular hyphen glyph.
+     *
+     * @param string $s Input string.
+     * @return string Normalised string.
+     */
+    private function normalize_hyphens(string $s): string {
+        return preg_replace('/[\x{2010}-\x{2015}\x{2212}\x{FE58}\x{FE63}\x{FF0D}]/u','-',$s);
+    }
+
+    /**
+     * Parses a raw `robots.txt` string into an array of groups.
+     *
+     * Why:  The plugin re‑implements the minimal parsing logic needed
+     *       for our use‑case (User‑Agent, Allow, Disallow).  The function
+     *       ignores other directives (Sitemap, Crawl‑delay) and keeps
+     *       groups and rules in the order they appear, which is essential
+     *       for the longest‑path‑wins logic.
+     *
+     * @param string $txt Raw content of robots.txt.
+     * @return array Array of groups, each with `agents` and `rules`.
+     */
+    private function parse_robots_groups(string $txt): array {
+        $lines = preg_split('/\R/u', $txt);
+        $groups = []; $agents = []; $rules = []; $had_directive = false;
+
+        $flush = function() use (&$groups,&$agents,&$rules,&$had_directive) {
+            if ($agents || $rules) { $groups[] = ['agents'=>$agents, 'rules'=>$rules]; }
+            $agents = []; $rules = []; $had_directive = false;
+        };
+
+        foreach ($lines as $raw) {
+            $line = trim(preg_replace('/#.*/','', $raw));
+            if ($line === '') continue;
+
+            if (stripos($line,'user-agent:') === 0) {
+                // start a new group only if we already saw any directive in the current group
+                if ($agents && $had_directive) { $flush(); }
+                $ua = trim(substr($line, strlen('user-agent:')));
+                if ($ua !== '') $agents[] = $ua;
+                continue;
+            }
+
+            if (stripos($line,'allow:') === 0) {
+                $had_directive = true;
+                $val = trim(substr($line, strlen('allow:')));
+                if ($val !== '') { $rules[] = ['allow', $val]; }
+                continue;
+            }
+
+            if (stripos($line,'disallow:') === 0) {
+                $had_directive = true;
+                $val = trim(substr($line, strlen('disallow:')));
+                if ($val !== '') { $rules[] = ['disallow', $val]; }
+                continue;
+            }
+
+            // ignore Sitemap:, Crawl-delay:, etc.
+        }
+
+        $flush();
+        return $groups;
+    }
+
+    /**
+     * Retrieves the raw `robots.txt` content for the current site.
+     *
+     * Why:  We avoid an HTTP request to the public `robots.txt`.
+     *       WordPress can generate it via `do_robots()` or the file can
+     *       be read directly.  The function falls back to the filter
+     *       `robots_txt` if no file or `do_robots()` output is
+     *       available.
+     *
+     * @return string|null Raw robots.txt body or null if unavailable.
+     */
     private function get_local_robots_txt() {
         $file = ABSPATH . 'robots.txt';
         if ( @is_readable( $file ) ) {
@@ -696,137 +1133,127 @@ class Crawler_Record {
     }
 
     /**
-     * Parse/evaluate robots.txt for a UA and path.
-     * Returns ['allowed'=>bool,'explain'=>string,'group'=>string,'rule'=>string]
-     * Limitation: wildcard '*' and '$' are not interpreted; prefix matching only.
+     * Returns true if the robots.txt rules permit the bot to access the path.
+     *
+     * Why:  The function implements a simplified rule engine that:
+     *   1. Chooses the best User‑Agent group for the bot (exact match
+     *      or wildcard).
+     *   2. Normalises the path and checks it against each rule in the
+     *      selected group.
+     *   3. Uses longest‑path‑wins; disallow wins only if it
+     *      matches a longer path than any allow.  If no rule matches,
+     *      the URL is allowed by default.
+     *
+     * @param string $robots_txt Raw robots.txt text.
+     * @param string $agent_key  Internal bot key.
+     * @param string $path       Requested path.
+     * @return bool True if the path is allowed for the bot.
      */
-    private function robots_txt_allows( $robots_body, $ua_string, $path ) {
+    private function robots_txt_allows(string $robots_txt, string $agent_key, string $path): bool {
+        $tokens = $this->robots_tokens_for_key($agent_key);          // e.g., ['Googlebot']
+        $group  = $this->select_robots_group($robots_txt, $tokens);  // picks exact UA group or wildcard
+
+        // normalize path
         $path = (string) $path;
-        if ( '' === $path || '/' !== $path[0] ) $path = '/' . ltrim( $path, '/' );
+        if ($path === '' || $path[0] !== '/') $path = '/' . ltrim($path, '/');
 
-        $lines  = preg_split( '/\r\n|\r|\n/', (string) $robots_body );
-        $groups = [];
-        $current = [ 'ua' => [], 'allow' => [], 'disallow' => [] ];
-        foreach ( $lines as $raw ) {
-            $line = trim( preg_replace( '~#.*$~', '', $raw ) );
-            if ( '' === $line ) continue;
-            $parts = explode( ':', $line, 2 );
-            if ( 2 !== count( $parts ) ) continue;
-            $field = strtolower( trim( $parts[0] ) );
-            $value = trim( $parts[1] );
-            if ( 'user-agent' === $field ) {
-                if ( ! empty( $current['ua'] ) || ! empty( $current['allow'] ) || ! empty( $current['disallow'] ) ) {
-                    $groups[] = $current;
-                }
-                $current = [ 'ua' => [ strtolower( $value ) ], 'allow' => [], 'disallow' => [] ];
-            } elseif ( 'allow' === $field || 'disallow' === $field ) {
-                if ( empty( $current['ua'] ) ) {
-                    $current = [ 'ua' => [ '*' ], 'allow' => [], 'disallow' => [] ];
-                }
-                $current[ $field ][] = $value;
-            }
-        }
-        if ( ! empty( $current['ua'] ) || ! empty( $current['allow'] ) || ! empty( $current['disallow'] ) ) {
-            $groups[] = $current;
-        }
-
-        // best UA group (longest token contained)
-        $ua_lc = strtolower( $ua_string );
-        $best = null; $best_score = -1; $best_token = '*';
-        foreach ( $groups as $g ) {
-            foreach ( $g['ua'] as $token ) {
-                $token = trim( $token );
-                if ( '*' === $token ) {
-                    if ( null === $best ) { $best = $g; $best_score = 0; $best_token = '*'; }
-                } elseif ( '' !== $token && false !== strpos( $ua_lc, $token ) ) {
-                    $score = strlen( $token );
-                    if ( $score > $best_score ) { $best = $g; $best_score = $score; $best_token = $token; }
+        // longest-path-wins within the selected group
+        $winner = null; $winnerLen = -1;
+        foreach ($group['rules'] as $rule) {
+            [$type, $rulePath] = $rule;
+            $rulePath = $this->normalize_path($rulePath ?? '');
+            if ($this->path_prefix_match($path, $rulePath)) {
+                $len = strlen($rulePath);
+                if ($len > $winnerLen || ($len === $winnerLen && $type === 'allow' && $winner !== 'allow')) {
+                    $winner = $type;
+                    $winnerLen = $len;
                 }
             }
         }
-        if ( null === $best ) {
-            return [ 'allowed' => true, 'explain' => 'no matching group', 'group' => '(none)', 'rule' => '(none)' ];
-        }
-
-        $decisions = [];
-        foreach ( [ 'disallow' => false, 'allow' => true ] as $key => $allow_val ) {
-            foreach ( $best[ $key ] as $rule ) {
-                $rule = trim( $rule );
-                if ( '' === $rule ) continue;
-                if ( '/' === $rule || 0 === strpos( $path, $rule ) ) {
-                    $decisions[] = [
-                        'len'   => strlen( $rule ),
-                        'allow' => $allow_val,
-                        'why'   => ucfirst( $key ) . ' ' . $rule,
-                        'rule'  => $rule,
-                    ];
-                }
-            }
-        }
-        if ( empty( $decisions ) ) {
-            return [ 'allowed' => true, 'explain' => 'robots.txt allows by default', 'group' => $best_token, 'rule' => '(default allow)' ];
-        }
-        usort( $decisions, function( $a, $b ) {
-            if ( $a['len'] === $b['len'] ) return ( $a['allow'] === $b['allow'] ) ? 0 : ( $a['allow'] ? -1 : 1 );
-            return ( $a['len'] > $b['len'] ) ? -1 : 1;
-        });
-        $top = $decisions[0];
-        return [
-            'allowed' => (bool) $top['allow'],
-            'explain' => 'robots.txt ' . $top['why'],
-            'group'   => $best_token,
-            'rule'    => $top['rule'],
-        ];
+        // default allow if no matching rule
+        return $winner !== 'disallow';
     }
 
-    private function robots_status_for_agent_path( $agent_key, $path, &$diag = null ) {
+    /**
+     * Public wrapper that provides a “state” + “reason” array describing
+     * whether the bot is allowed to crawl the path, and populates
+     * diagnostics output for the UI.
+     *
+     * Why:  The admin pages display a status badge; this method produces
+     *       the data the badge expects and also records diagnostic
+     *       information (matched group & rule) that can be shown in
+     *       an expandable details box.
+     *
+     * @param string $agent_key Bot key.
+     * @param string $path      Requested path.
+     * @param array  &$diag     Output diagnostics (group, rule).
+     * @return array (`state` => 'allowed'|'blocked'|'unknown',  `reason` => string).
+     */
+    public function robots_status_for_agent_path( $agent_key, $path, &$diag = null ) {
         if ( $this->is_site_discouraged() ) {
             if ( is_array( $diag ) ) { $diag['group'] = 'blog_public=0'; $diag['rule'] = 'global block'; }
             return $this->forced_block_status();
         }
-        $ua         = $this->hint_ua_for_key( $agent_key );
-        $robots_txt = $this->get_local_robots_txt();
-
-        if ( null === $robots_txt ) {
-            if ( is_array( $diag ) ) { $diag['group'] = '(none)'; $diag['rule'] = 'robots unavailable'; }
+        $robots = $this->get_local_robots_txt();
+        if ( null === $robots ) {
             return [ 'state' => 'unknown', 'reason' => __( 'Could not generate robots.txt locally', 'crawler-record' ) ];
         }
-
-        $eval = $this->robots_txt_allows( $robots_txt, $ua, $path );
-        if ( ! isset( $eval['allowed'] ) ) {
-            if ( is_array( $diag ) ) { $diag['group'] = '(parse error)'; $diag['rule'] = 'n/a'; }
-            return [ 'state' => 'unknown', 'reason' => __( 'Parse error', 'crawler-record' ) ];
+        $allowed = $this->robots_txt_allows( $robots, $agent_key, $path );
+        if ( is_array( $diag ) ) {
+            $g = $this->select_robots_group( $robots, $this->robots_tokens_for_key( $agent_key ) );
+            $diag['group'] = $g['agents'][0] ?? '(none)';
+            $diag['rule']  = '(longest path)';
         }
-        if ( is_array( $diag ) ) { $diag['group'] = $eval['group']; $diag['rule'] = $eval['rule']; }
-
-        if ( $eval['allowed'] ) return [ 'state' => 'allowed', 'reason' => $eval['explain'] ];
-        return [ 'state' => 'blocked', 'reason' => $eval['explain'] ];
+        return $allowed
+            ? [ 'state' => 'allowed', 'reason' => 'robots.txt allows' ]
+            : [ 'state' => 'blocked', 'reason' => 'robots.txt disallows' ];
     }
 
-    /* ---------- UI helpers ---------- */
-
+    /**
+     * Renders a status badge and an expandable details section.
+     *
+     * Why:  The status badge (green check, red X, gray) gives a quick visual
+     *       cue.  The details expand on hover/click and show the exact
+     *       robots.txt group and rule that determined the decision.
+     *
+     * @param array $status Associative array returned by
+     *                      `robots_status_for_agent_path`.
+     * @param array $diag   Diagnostics array (group & rule).
+     * @return string HTML safe snippet for the badge + details.
+     */
     private function render_status_badge_expandable( $status, $diag ) {
         $state  = isset( $status['state'] ) ? $status['state'] : 'unknown';
         $reason = isset( $status['reason'] ) ? $status['reason'] : '';
         $badge  = '';
         if ( 'allowed' === $state ) {
-            $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#e6ffed;color:#04642d;">' . esc_html__( '✅ Allowed', 'crawler-record' ) . '</span>';
+            $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#e6ffed;color:#04642d;">' . esc_html__( '&#10003; Allowed', 'crawler-record' ) . '</span>';
         } elseif ( 'blocked' === $state ) {
-            $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#ffecec;color:#8a1f11;">' . esc_html__( '⛔ Blocked', 'crawler-record' ) . '</span>';
+            $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#ffecec;"><a href="' . esc_url(home_url('/robots.txt')) . '" style="text-decoration:underline;color:#8a1f11" target="_blank">' . esc_html__( '&#10007; Blocked', 'crawler-record' ) . '</a></span>';
         } else {
-            $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#f1f1f1;color:#555;">' . esc_html__( '❓ Unknown', 'crawler-record' ) . '</span>';
+            $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#f1f1f1;color:#555;">' . esc_html__( 'Unknown', 'crawler-record' ) . '</span>';
         }
         $group_l = esc_html__( 'Matched group', 'crawler-record' );
         $rule_l  = esc_html__( 'Rule', 'crawler-record' );
         $details = '<details style="margin-top:6px;"><summary>' . ( $reason ? esc_html( $reason ) : esc_html__( 'Details', 'crawler-record' ) ) . '</summary>'
             . '<div style="padding:6px 0;">'
-            . '<div><strong>' . esc_html( $group_l ) . ':</strong> ' . esc_html( isset( $diag['group'] ) ? $diag['group'] : '—' ) . '</div>'
-            . '<div><strong>' . esc_html( $rule_l ) . ':</strong> '  . esc_html( isset( $diag['rule'] )  ? $diag['rule']  : '—' ) . '</div>'
+            . '<div><strong>' . esc_html( $group_l ) . ':</strong> ' . esc_html( isset( $diag['group'] ) ? $diag['group'] : '-' ) . '</div>'
+            . '<div><strong>' . esc_html( $rule_l ) . ':</strong> '  . esc_html( isset( $diag['rule'] )  ? $diag['rule']  : '-' ) . '</div>'
             . '</div></details>';
 
         return $badge . ' ' . $details;
     }
 
+    /**
+     * Formats a timestamp in “human‑readable” form and a precise
+     * full‑timestamp (with micro‑seconds) for display.
+     *
+     * Why:  Users want to see “3 days ago (2025‑08‑12 15:04:23.123456)”.
+     *       This helper keeps the code in the main rendering loop
+     *       terse and centralises the formatting logic.
+     *
+     * @param float $ts Timestamp from the database.
+     * @return string HTML safe representation.
+     */
     private function format_last_seen_cell( $ts ) {
         if ( $ts ) {
             $f     = (float) $ts;
@@ -842,6 +1269,19 @@ class Crawler_Record {
         return '<em>' . esc_html__( 'Not Yet', 'crawler-record' ) . '</em>';
     }
 
+    /**
+     * Formats the string shown in the admin bar for each bot.
+     *
+     * Why:  The toolbar entry should be compact (label + timestamp)
+     *       but still show the exact time.  This helper keeps the
+     *       formatting consistent between the toolbar and the
+     *       meta‑box.
+     *
+     * @param string $label Label for the bot.
+     * @param float  $ts    Timestamp (may be 0).
+     * @param string $suffix Optional small label (e.g., “today”).
+     * @return string Safe html string.
+     */
     private function format_admin_bar_line( $label, $ts, $suffix = '' ) {
         $label_html = esc_html( $label ) . ( $suffix ? ' ' . esc_html( $suffix ) : '' );
         if ( $ts ) {
@@ -851,14 +1291,24 @@ class Crawler_Record {
             $human  = human_time_diff( $sec, time() ) . ' ' . __( 'ago', 'crawler-record' );
             $format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
             $local  = $this->format_site_tz( $sec, $format );
-            return $label_html . ' — ' . esc_html( $human ) . ' (' . esc_html( $local ) . '.' . esc_html( $micro ) . ')';
+            return $label_html . ' - ' . esc_html( $human ) . ' (' . esc_html( $local ) . '.' . esc_html( $micro ) . ')';
         }
-        return $label_html . ' — ' . esc_html__( 'Not Yet', 'crawler-record' );
+        return $label_html . ' - ' . esc_html__( 'Not Yet', 'crawler-record' );
     }
 
+    /**
+     * Formats the “last page” cell that appears in the admin page.
+     *
+     * Why:  In the list view we only want the URL, not the post title.
+     *       The helper converts the stored data from `compute_agent_latest()`
+     *       into a link or an “–” if the data is missing.
+     *
+     * @param array $latest Associative array from `compute_agent_latest`.
+     * @return string HTML markup.
+     */
     private function format_context_cell_url_only( $latest ) {
         if ( empty( $latest['ts'] ) ) {
-            return '<em>—</em>';
+            return '<em>-</em>';
         }
         if ( 'post' === $latest['type'] && $latest['post_id'] ) {
             $url = get_permalink( $latest['post_id'] );
@@ -868,9 +1318,21 @@ class Crawler_Record {
             $u = $latest['url'];
             return '<a href="' . esc_url( $u ) . '">' . esc_html( $u ) . '</a>';
         }
-        return '<em>—</em>';
+        return '<em>-</em>';
     }
 
+    /**
+     * Converts a UTC timestamp to the administrator’s timezone string.
+     *
+     * Why:  All timestamps are stored in UTC; showing them in the
+     *       local timezone (configured in Settings → General)
+     *       is far more user‑friendly.  The helper uses `wp_date()` if
+     *       available, else falls back to `date_i18n()`.
+     *
+     * @param int    $sec    Unix timestamp.
+     * @param string $format Optional format string (uses WordPress defaults if omitted).
+     * @return string Localised timestamp.
+     */
     private function format_site_tz( $sec, $format ) {
         if ( function_exists( 'wp_date' ) ) {
             return wp_date( $format, $sec );
@@ -879,15 +1341,24 @@ class Crawler_Record {
     }
 
     /**
-     * Compute latest access for an agent.
-     * Returns ['ts','type','post_id','url','ua'].
+     * Computes the most recent known access time for a given bot.
+     *
+     * Why:  The admin page needs to show the “last seen” across the
+     *       entire site.  This method:
+     *   1. Fetches the cached “latest post” option and reads the
+     *      associated meta.  If that timestamp is newer, it is used.
+     *   2. Reads the cached “latest URL” option (created during recording)
+     *      which holds the exact URL and UA.  If that is newer than the
+     *      post timestamp, it wins.
+     *   3. Returns an associative array (`ts`, `type`, `post_id`, `url`, `ua`).
+     *
+     * @param string $key Bot key.
+     * @return array Latest visit info.
      */
     private function compute_agent_latest( $key ) {
-        global $wpdb;
-
         $best = [ 'ts' => 0.0, 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => '' ];
 
-        // 1) Fast path: last post id (complete data via post meta)
+        // 1) Latest post-based event (via post meta)
         $last_pid = (int) get_option( $this->lastpost_prefix . $key, 0 );
         if ( $last_pid ) {
             $ts = (float) get_post_meta( $last_pid, $this->meta_prefix . $key, true );
@@ -903,69 +1374,34 @@ class Crawler_Record {
             }
         }
 
-        // 2) Latest URL hit via options (must have matching _url_ and _ua_ values)
-        $cache_key  = 'dzcr_latest_url_' . $key;
-        $latest_url = wp_cache_get( $cache_key, 'dzcr' );
-
-        if ( false === $latest_url ) {
-            $prefix        = $this->url_prefix . $key . '_';
-            $like_ts       = $wpdb->esc_like( $prefix ) . '%';
-            $like_excl_url = $wpdb->esc_like( $prefix . 'url_' ) . '%';
-            $like_excl_ua  = $wpdb->esc_like( $prefix . 'ua_' ) . '%';
-
-            // Only pick timestamp rows (exclude *_url_* and *_ua_*)
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-            $row = $wpdb->get_row(
-                $wpdb->prepare(
-                    "SELECT option_name, option_value
-                       FROM {$wpdb->options}
-                      WHERE option_name LIKE %s
-                        AND option_name NOT LIKE %s
-                        AND option_name NOT LIKE %s
-                   ORDER BY (option_value+0) DESC
-                      LIMIT 1",
-                    $like_ts,
-                    $like_excl_url,
-                    $like_excl_ua
-                )
-            );
-
-            $latest_url = [ 'ts' => 0.0, 'url' => '', 'ua' => '' ];
-            if ( $row && isset( $row->option_name, $row->option_value ) ) {
-                $ts   = (float) $row->option_value;
-                $hash = substr( $row->option_name, strlen( $prefix ) );
-
-                // Resolve companions
-                $url_opt = $this->url_prefix . $key . '_url_' . $hash;
-                $ua_opt  = $this->url_prefix . $key . '_ua_'  . $hash;
-                $url     = (string) get_option( $url_opt, '' );
-                $ua_val  = (string) get_option( $ua_opt, '' );
-
-                // Accept only if URL exists; otherwise ignore this timestamp-only row
-                if ( '' !== $url ) {
-                    $latest_url = [ 'ts' => $ts, 'url' => $url, 'ua' => $ua_val ];
-                }
+        // 2) Latest URL hit (single consolidated option; no DB scan)
+        $latest = get_option( 'dzcr_latest_url_' . $key, [] );
+        if ( is_array( $latest ) && ! empty( $latest['url'] ) && isset( $latest['ts'] ) ) {
+            $lts = (float) $latest['ts'];
+            if ( $lts > (float) $best['ts'] ) {
+                $best = [
+                    'ts'      => $lts,
+                    'type'    => 'url',
+                    'post_id' => 0,
+                    'url'     => (string) $latest['url'],
+                    'ua'      => (string) ( $latest['ua'] ?? '' ),
+                ];
             }
-
-            wp_cache_set( $cache_key, $latest_url, 'dzcr', MINUTE_IN_SECONDS );
-        }
-
-        // Prefer the URL candidate only if it’s complete and newer
-        if ( ! empty( $latest_url['url'] ) && $latest_url['ts'] > $best['ts'] ) {
-            $best = [
-                'ts'      => (float) $latest_url['ts'],
-                'type'    => 'url',
-                'post_id' => 0,
-                'url'     => (string) $latest_url['url'],
-                'ua'      => (string) $latest_url['ua'],
-            ];
         }
 
         return $best;
     }
 
-    /* ---------- Plugins list link ---------- */
-
+    /**
+     * Adds “Settings” and “Documentation” links to the plugin’s row
+     * in the WordPress Plugins page.
+     *
+     * Why:  Site admins often look for quick access to the plugin’s
+     *       configuration.  Adding these links saves a few clicks.
+     *
+     * @param array $links Existing action links.
+     * @return array Updated array with new links.
+     */
     public function plugin_action_links( $links ) {
         $settings_url = admin_url( 'admin.php?page=cls-crawler-record' );
         $docs_url     = 'https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/';

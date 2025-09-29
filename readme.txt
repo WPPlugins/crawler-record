@@ -4,7 +4,7 @@ Tags: googlebot, bingbot, gptbot, seo, robots
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,6 +58,12 @@ This plugin can only begin to track crawler/bot visits from the time you have in
 If **Settings → Reading → Discourage search engines** is enabled, so none of these systems are allowed to read the pages on your site. 
 
 == Changelog ==
+
+= 0.7.0 =
+* The robots.txt checker wasn't actually working. It does now.
+* When you look at the report in the admin section, the robots checker is looking for a site-wide rule; when you look at the back-end of a page, the robots checker is looking at that particular page.
+* If a page is blocked by the robots.txt file, a link appears sending you to the robots.txt file.
+* Added a video to explain how to use this plugin.
 
 = 0.6.0 =
 * Clarified distinction between Googlebots.
