@@ -3,7 +3,7 @@
  * Plugin Name: Crawler Record
  * Plugin URI:  https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/
  * Description: Are the most common search and chat (AI/LLM) bots able to access the pages on your website? Crawler Record can tell you the last time each of the most common search/chat bots visited -and which pages at which they looked. 
- * Version:     0.7.0
+ * Version:     0.8.0
  * Requires at least: 6.0
  * Tested up to: 6.8
  * Requires PHP: 7.4
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'CRAWLER_RECORD_VERSION', '0.7.0' );
+define( 'CRAWLER_RECORD_VERSION', '0.8.0' );
 
 class Crawler_Record {
 
@@ -33,31 +33,30 @@ class Crawler_Record {
      *
      * @var array
      */
-    private $default_agent_groups = [
+    private $dzcr_default_agent_groups = [
         'Google' => [
             'doc'   => 'https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers#googlebot',
             'items' => [
-                // Smartphone (Chromium): must include Googlebot + Chrome + Safari + Mobile + Android
+
+                // Smartphone (Chromium): Android + Mobile + WebKit + Chrome + Safari + compatible; Googlebot/x.y
                 'googlebot_smartphone' => [
                     'label'   => 'Googlebot Smartphone',
-                    'pattern' => '#^(?=.*\bGooglebot/\d+(?:\.\d+)?\b)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\bMobile\b)(?=.*\bAndroid\b)[\s\S]*$#i',
+                    'pattern' => '#^(?=(?=.*\bAndroid\b)(?=.*\bMobile\b)(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\bcompatible;\s*Googlebot/\d+(?:\.\d+)?;))[\s\S]*$#i',
                 ],
 
-                // Desktop (Chromium): must include Googlebot + AppleWebKit + Chrome + Safari, and NOT Mobile/Android
+                // Desktop (Chromium): WebKit + Chrome + Safari + compatible; Googlebot/x.y, and NOT Android/Mobile
                 'googlebot_desktop' => [
                     'label'   => 'Googlebot Desktop',
-                    'pattern' => '#^(?=.*\bGooglebot/\d+(?:\.\d+)?\b)(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?!.*\b(?:Mobile|Android)\b)[\s\S]*$#i',
+                    'pattern' => '#^(?=(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\bcompatible;\s*Googlebot/\d+(?:\.\d+)?;))(?!.*\bAndroid\b)(?!.*\bMobile\b)[\s\S]*$#i',
                 ],
 
-                // Legacy (short): exact short form
-                // e.g. "Googlebot/2.1 (+http://www.google.com/bot.html)"
+                // Legacy (short): Googlebot/x.y (+http://www.google.com/bot.html)
                 'googlebot_legacy' => [
                     'label'   => 'Googlebot Legacy',
                     'pattern' => '#^Googlebot/\d+(?:\.\d+)?\s*\(\+https?://www\.google\.com/bot\.html\)\s*$#i',
                 ],
 
-                // Legacy (Mozilla): exact Mozilla-compatible rare form (future-proof Mozilla/x.y)
-                // e.g. "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+                // Legacy Mozilla: Mozilla/x.y (compatible; Googlebot/x.y; +http://www.google.com/bot.html)
                 'googlebot_legacy_mozilla' => [
                     'label'   => 'Googlebot Legacy (Mozilla)',
                     'pattern' => '#^Mozilla/\d+\.\d+\s*\(compatible;\s*Googlebot/\d+(?:\.\d+)?;\s*\+https?://www\.google\.com/bot\.html\)\s*$#i',
@@ -179,7 +178,7 @@ class Crawler_Record {
      *
      * @var array|null
      */
-    private $agents_effective_cache = null;
+    private $dzcr_agents_effective_cache = null;
 
     /**
      * Cache of the flat list of UA patterns keyed by the agent key.
@@ -189,7 +188,7 @@ class Crawler_Record {
      *
      * @var array|null
      */
-    private $agents_flat_cache      = null;
+    private $dzcr_agents_flat_cache      = null;
 
     /**
      * Prefix used for per-post Meta keys that store the last timestamp a bot
@@ -200,7 +199,7 @@ class Crawler_Record {
      *
      * @var string
      */
-    private $meta_prefix     = '_dzcr_last_seen_';
+    private $dzcr_meta_prefix     = '_dzcr_last_seen_';
 
     /**
      * Prefix used for site-wide last-seen Meta keys (stored as options).
@@ -210,7 +209,7 @@ class Crawler_Record {
      *
      * @var string
      */
-    private $site_prefix     = '_dzcr_site_last_';
+    private $dzcr_site_prefix     = '_dzcr_site_last_';
 
     /**
      * Prefix used for per-URL last-seen keys (stored as options).
@@ -220,7 +219,7 @@ class Crawler_Record {
      *
      * @var string
      */
-    private $url_prefix      = '_dzcr_url_last_';
+    private $dzcr_url_prefix      = '_dzcr_url_last_';
 
     /**
      * Prefix used for the last-post-ID per bot (stored as options).
@@ -230,7 +229,7 @@ class Crawler_Record {
      *
      * @var string
      */
-    private $lastpost_prefix = '_dzcr_last_post_';
+    private $dzcr_lastpost_prefix = '_dzcr_last_post_';
 
 
     /**
@@ -285,10 +284,10 @@ class Crawler_Record {
      * @return array The resolved, validated agent groups.
      */
     private function get_agent_groups() {
-        if ( null !== $this->agents_effective_cache ) {
-            return $this->agents_effective_cache;
+        if ( null !== $this->dzcr_agents_effective_cache ) {
+            return $this->dzcr_agents_effective_cache;
         }
-        $groups = apply_filters( 'dzcr_agent_groups', $this->default_agent_groups );
+        $groups = apply_filters( 'dzcr_agent_groups', $this->dzcr_default_agent_groups );
 
         $order = apply_filters( 'dzcr_agents_order', array_keys( $groups ) );
         $ordered = [];
@@ -327,8 +326,8 @@ class Crawler_Record {
         }
         unset( $wrap );
 
-        $this->agents_effective_cache = $ordered;
-        return $this->agents_effective_cache;
+        $this->dzcr_agents_effective_cache = $ordered;
+        return $this->dzcr_agents_effective_cache;
     }
 
     /**
@@ -342,8 +341,8 @@ class Crawler_Record {
      * @return array Key → regex string.
      */
     private function get_agents_flat() {
-        if ( null !== $this->agents_flat_cache ) {
-            return $this->agents_flat_cache;
+        if ( null !== $this->dzcr_agents_flat_cache ) {
+            return $this->dzcr_agents_flat_cache;
         }
         $flat = [];
         foreach ( $this->get_agent_groups() as $wrap ) {
@@ -351,8 +350,8 @@ class Crawler_Record {
                 $flat[ $key ] = (string) $def['pattern'];
             }
         }
-        $this->agents_flat_cache = $flat;
-        return $this->agents_flat_cache;
+        $this->dzcr_agents_flat_cache = $flat;
+        return $this->dzcr_agents_flat_cache;
     }
 
     /**
@@ -458,12 +457,12 @@ class Crawler_Record {
 
             // Per post
             if ( $post_id ) {
-                $meta_key  = $this->meta_prefix . $key;
+                $meta_key  = $this->dzcr_meta_prefix . $key;
                 $transient = 'dzcr_seen_' . $key . '_' . $post_id;
                 if ( ! $throttle || ! get_transient( $transient ) ) {
                     update_post_meta( $post_id, $meta_key, (string) $now );
                     update_post_meta( $post_id, '_dzcr_lastua_' . $key, $ua ); // store last UA for this post+agent
-                    update_option( $this->lastpost_prefix . $key, (int) $post_id, false );
+                    update_option( $this->dzcr_lastpost_prefix . $key, (int) $post_id, false );
                     if ( $throttle ) {
                         set_transient( $transient, 1, $throttle );
                     }
@@ -472,9 +471,9 @@ class Crawler_Record {
 
             // Per URL
             if ( $urlhash ) {
-                $opt_key     = $this->url_prefix . $key . '_' . $urlhash;
-                $opt_url_key = $this->url_prefix . $key . '_url_' . $urlhash;
-                $opt_ua_key  = $this->url_prefix . $key . '_ua_'  . $urlhash; // store last UA for this URL+agent
+                $opt_key     = $this->dzcr_url_prefix . $key . '_' . $urlhash;
+                $opt_url_key = $this->dzcr_url_prefix . $key . '_url_' . $urlhash;
+                $opt_ua_key  = $this->dzcr_url_prefix . $key . '_ua_'  . $urlhash; // store last UA for this URL+agent
                 $t_url       = 'dzcr_seen_url_' . $key . '_' . $urlhash;
 
                 if ( ! $throttle || ! get_transient( $t_url ) ) {
@@ -491,7 +490,7 @@ class Crawler_Record {
             }
 
             // Sitewide (latest)
-            $site_key = $this->site_prefix . $key;
+            $site_key = $this->dzcr_site_prefix . $key;
             $prev     = (float) get_option( $site_key, 0 );
             if ( $now > $prev ) {
                 update_option( $site_key, (string) $now, false );
@@ -556,8 +555,8 @@ class Crawler_Record {
             __( 'Crawler Record', 'crawler-record' ),
             [ $this, 'render_meta_box' ],
             null,
-            'normal',
-            'high'
+            'advanced',
+            'default'
         );
     }
 
@@ -603,7 +602,7 @@ class Crawler_Record {
 
         $rows = [];
         foreach ( $this->get_agents_flat() as $key => $_ ) {
-            $ts      = (float) get_post_meta( $post->ID, $this->meta_prefix . $key, true );
+            $ts      = (float) get_post_meta( $post->ID, $this->dzcr_meta_prefix . $key, true );
             $last_ua = (string) get_post_meta( $post->ID, '_dzcr_lastua_' . $key, true );
 
             $diag   = [ 'group' => '-', 'rule' => '-' ];
@@ -706,12 +705,12 @@ class Crawler_Record {
                     $label = $this->get_label_for_key( $key );
 
                     if ( isset( $context['type'] ) && 'post' === $context['type'] ) {
-                        $ts = get_post_meta( $context['post_id'], $this->meta_prefix . $key, true );
+                        $ts = get_post_meta( $context['post_id'], $this->dzcr_meta_prefix . $key, true );
                     } elseif ( isset( $context['type'] ) && 'url' === $context['type'] ) {
                         $hash = md5( $context['url'] );
-                        $ts   = (float) get_option( $this->url_prefix . $key . '_' . $hash, 0 );
+                        $ts   = (float) get_option( $this->dzcr_url_prefix . $key . '_' . $hash, 0 );
                     } else {
-                        $ts = (float) get_option( $this->site_prefix . $key, 0 );
+                        $ts = (float) get_option( $this->dzcr_site_prefix . $key, 0 );
                     }
 
                     $wp_admin_bar->add_node( [
@@ -753,7 +752,7 @@ class Crawler_Record {
             'cls-crawler-record',
             [ $this, 'render_admin_page' ],
             'dashicons-search',
-            80
+            null
         );
     }
 
@@ -1359,9 +1358,9 @@ class Crawler_Record {
         $best = [ 'ts' => 0.0, 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => '' ];
 
         // 1) Latest post-based event (via post meta)
-        $last_pid = (int) get_option( $this->lastpost_prefix . $key, 0 );
+        $last_pid = (int) get_option( $this->dzcr_lastpost_prefix . $key, 0 );
         if ( $last_pid ) {
-            $ts = (float) get_post_meta( $last_pid, $this->meta_prefix . $key, true );
+            $ts = (float) get_post_meta( $last_pid, $this->dzcr_meta_prefix . $key, true );
             if ( $ts > 0 ) {
                 $ua = (string) get_post_meta( $last_pid, '_dzcr_lastua_' . $key, true );
                 $best = [

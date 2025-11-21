@@ -4,10 +4,9 @@ Tags: googlebot, bingbot, gptbot, seo, robots
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.7.0
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
-
 Crawler Record tells you the last time each of the most common search/chat bots visited (Google, ChatGPT, etc)- and the pages at which they looked. 
 
 == Description ==
@@ -58,6 +57,9 @@ This plugin can only begin to track crawler/bot visits from the time you have in
 If **Settings → Reading → Discourage search engines** is enabled, so none of these systems are allowed to read the pages on your site. 
 
 == Changelog ==
+
+= 0.8.0 =
+* Google updated its useragents so I updated the matching strings to account for these changes.
 
 = 0.7.0 =
 * The robots.txt checker wasn't actually working. It does now.
