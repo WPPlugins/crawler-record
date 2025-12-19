@@ -62,21 +62,21 @@ dzcr_uninstall_delete_options_by_prefixes(
 );
 
 // 2) Remove any known discrete options (if you introduced settings later).
-$discrete_options = array(
-    'dzcr_settings',       // reserved for future settings array.
-    'dzcr_agents_custom',  // reserved if you ever allow custom agent configs.
+$dzcr_discrete_options = array(
+    'dzcr_settings',
+    'dzcr_agents_custom',
 );
 
-foreach ( $discrete_options as $opt ) {
-    delete_option( $opt );
+foreach ( $dzcr_discrete_options as $dzcr_opt ) {
+    delete_option( $dzcr_opt );
 }
 
 // 3) Optional: purge post meta set by the plugin (disabled by default).
 // Enable by defining DZCR_PURGE_POSTMETA true in wp-config.php OR using the filter below.
-$purge_postmeta = ( defined( 'DZCR_PURGE_POSTMETA' ) && DZCR_PURGE_POSTMETA )
+$dzcr_purge_postmeta = ( defined( 'DZCR_PURGE_POSTMETA' ) && DZCR_PURGE_POSTMETA )
     || apply_filters( 'dzcr_uninstall_purge_postmeta', false );
 
-if ( $purge_postmeta ) {
+if ( $dzcr_purge_postmeta ) {
     // Delete meta keys written per post:
     //  - _dzcr_last_seen_{agent}
     //  - _dzcr_lastua_{agent}

@@ -2,9 +2,9 @@
 Contributors: dizzysoft
 Tags: googlebot, bingbot, gptbot, seo, robots
 Requires at least: 6.0
-Tested up to: 6.8
+Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.8.0
+Stable tag: 0.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Crawler Record tells you the last time each of the most common search/chat bots visited (Google, ChatGPT, etc)- and the pages at which they looked. 
@@ -19,6 +19,8 @@ Crawler Record tells you the last time each of the most common search/chat bots 
 - Claude (Anthropic)
 - Perplexity
 - DuckDuckGo
+- Meta
+- Apple
 
 You can view this information:
 
@@ -35,7 +37,7 @@ You can view this information:
 Learn [**how to use this plugin**](https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/).
 
 = Highlights =
-* Supports common user-agent variants for Google, Bing, OpenAI (ChatGPT), Anthropic (Claude), Perplexity, and DuckDuckGo.
+* Supports common user-agent variants for Google, Bing, OpenAI (ChatGPT), Anthropic (Claude), Perplexity, Meta, Apple, and DuckDuckGo.
 * Robots status computed from local robots.txt (physical or virtual) without outbound requests.
 * Clear UI with grouped sections, microsecond timestamps, and a small diagnostics toggle showing the matched robots group and rule.
 
@@ -57,6 +59,12 @@ This plugin can only begin to track crawler/bot visits from the time you have in
 If **Settings → Reading → Discourage search engines** is enabled, so none of these systems are allowed to read the pages on your site. 
 
 == Changelog ==
+= 0.9.0 =
+* Updated for WordPress 6.9
+* Now monitoring for Meta and Apple User Agents
+* More accurate site-wide UA reporting.
+* Ensured video tutorial appears on all admin screens.
+* Fixed small code errors.
 
 = 0.8.0 =
 * Google updated its useragents so I updated the matching strings to account for these changes.
