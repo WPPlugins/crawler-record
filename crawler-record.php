@@ -3,7 +3,7 @@
  * Plugin Name: Crawler Record
  * Plugin URI:  https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/
  * Description: Are the most common search and chat (AI/LLM) bots able to access the pages on your website? Crawler Record can tell you the last time each of the most common search/chat bots visited -and which pages at which they looked. 
- * Version:     0.9.0
+ * Version:     0.9.1
  * Requires at least: 6.0
  * Tested up to: 6.9
  * Requires PHP: 7.4
@@ -19,10 +19,10 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'CRAWLER_RECORD_VERSION', '0.9.0' );
+define( 'DZCR_CRAWLER_RECORD_VERSION', '0.9.1' );
 define( 'DZCR_ADMIN_SLUG', 'dzcr-crawler-record' );
 
-class Crawler_Record {
+class dzcr_Crawler_Record {
 
     // https://www.searchenginejournal.com/ai-crawler-user-agents-list/558130/
     private $dzcr_default_agent_groups = [
@@ -220,7 +220,7 @@ class Crawler_Record {
             'dzcr-vimeo',
             'https://player.vimeo.com/api/player.js',
             [],
-            CRAWLER_RECORD_VERSION,
+            DZCR_CRAWLER_RECORD_VERSION,
             true
         );
         wp_enqueue_script( 'dzcr-vimeo' );
@@ -357,6 +357,37 @@ class Crawler_Record {
         $scheme = $parts['scheme'] ?? 'https';
         return $scheme . '://' . $parts['host'] . $parts['path'];
     }
+
+    private function current_url() {
+        // Admin screens should not resolve frontend URLs
+        if ( is_admin() ) {
+            return '';
+        }
+
+        // Singular content: defer to existing logic
+        if ( is_singular() ) {
+            $post_id = 0;
+            return $this->current_url_for_post( $post_id );
+        }
+
+        // Archives, home, search, taxonomy, etc.
+        global $wp;
+        if ( empty( $wp ) ) {
+            return '';
+        }
+
+        $url = home_url( add_query_arg( [], $wp->request ) );
+
+        // Normalize
+        $parts = wp_parse_url( $url );
+        if ( empty( $parts['host'] ) || empty( $parts['path'] ) ) {
+            return '';
+        }
+
+        $scheme = $parts['scheme'] ?? 'https';
+        return $scheme . '://' . $parts['host'] . $parts['path'];
+    }
+
 
     /**
      * Core routine that records bot visit timestamps when the current request matches a known crawler.
@@ -695,6 +726,9 @@ class Crawler_Record {
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'crawler-record' ) );
         }
+        if ( ! is_admin() ) {
+            return;
+        }
 
         $discouraged = $this->is_site_discouraged();
 
@@ -794,7 +828,7 @@ class Crawler_Record {
         }
 
         echo '</tbody></table>';
-        echo '<p style="margin-top:12px; opacity:.7;">' . esc_html__( 'Plugin version', 'crawler-record' ) . ': <code>' . esc_html( CRAWLER_RECORD_VERSION ) . '</code></p>';
+        echo '<p style="margin-top:12px; opacity:.7;">' . esc_html__( 'Plugin version', 'crawler-record' ) . ': <code>' . esc_html( DZCR_CRAWLER_RECORD_VERSION ) . '</code></p>';
         echo '</div>';
     }
 
@@ -1360,4 +1394,4 @@ class Crawler_Record {
     }
 }
 
-new Crawler_Record();
+new dzcr_Crawler_Record();
