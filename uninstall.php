@@ -2,7 +2,7 @@
 /**
  * Uninstall cleanup for Crawler Record.
  *
- * Removes plugin options created with the dzcr_ prefix.
+ * Removes plugin options created by the plugin.
  * Optionally (disabled by default) purges per-post meta keys.
  *
  * @package CrawlerRecord
@@ -44,20 +44,23 @@ function dzcr_uninstall_delete_options_by_prefixes( array $prefixes ) {
     }
 }
 
-// 1) Remove all known dzcr_* option groups created by the plugin.
+// 1) Remove all known option groups created by the plugin.
 dzcr_uninstall_delete_options_by_prefixes(
     array(
         // Sitewide "last seen" timestamps per agent.
-        'dzcr_site_last_',
-
-        // Per-URL "last seen" timestamps per agent (hash-suffixed).
-        'dzcr_url_last_',
-
-        // Companions saved for per-URL records (url_*, ua_*).
-        'dzcr_url_last_', // covered by the same prefix; kept explicitly for clarity.
+        '_dzcr_site_last_',
 
         // Last post ID per agent (used to resolve sitewide latest visit efficiently).
-        'dzcr_lastpost_',
+        '_dzcr_last_post_',
+
+        // Latest sitewide URL record per agent.
+        'dzcr_latest_url_',
+
+        // Rolling recent page history per agent.
+        '_dzcr_recent_pages_',
+
+        // Sitewide last user-agent string per agent.
+        '_dzcr_lastua_',
     )
 );
 

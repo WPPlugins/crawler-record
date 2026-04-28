@@ -4,7 +4,7 @@ Tags: googlebot, bingbot, gptbot, seo, robots
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.9.1
+Stable tag: 0.9.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Crawler Record tells you the last time each of the most common search/chat bots visited (Google, ChatGPT, etc)- and the pages at which they looked. 
@@ -27,6 +27,7 @@ You can view this information:
 - **Admin page**: a grouped list of all crawlers, with last seen time, last page, and robots status for the crawler.  
 - **Admin Bar (front-end)**: quick-glance status for the current singular or URL context (no dropdowns in wp-admin).
 - **Per Page/Post**: From the edit screen on any page or post, you can see that last time each crawler visited that page.
+- **Recent Pages**: From the admin page you can select a crawlwer and get a list of the recent pages this UA has visited.
 
 **Robots-aware:** The plugin checks  your **robots.txt** and evaluates **Allow/Disallow** rules for a given path. If **Settings → Reading → “Discourage search engines”** is enabled, all agents are shown as blocked with a prominent warning.
 
@@ -42,7 +43,9 @@ Learn [**how to use this plugin**](https://www.dizzysoft.com/crawler-record-plug
 * Clear UI with grouped sections, microsecond timestamps, and a small diagnostics toggle showing the matched robots group and rule.
 
 = Known limitations =
+* Can only track crawlers from the time the plugin is installed- cannot look into the past.
 * robots.txt **wildcards** (`*`) and end-of-line marker (`$`) are **not** interpreted; matching is prefix-based only. Future versions may add full spec support.
+* To reduce database load and avoid slowing the website, bot tracking is throttled, so not every crawler visit will necessarily be recorded.
 
 == Installation ==
 
@@ -59,6 +62,17 @@ This plugin can only begin to track crawler/bot visits from the time you have in
 If **Settings → Reading → Discourage search engines** is enabled, so none of these systems are allowed to read the pages on your site. 
 
 == Changelog ==
+= 0.9.2 =
+* Added Recent Pages history for each crawler.
+* Added support for additional crawler variants including Google-Agent (mobile and desktop), Google-Extended, Bing (Search, Chat, and Copilot), Claude-SearchBot, Perplexity-User, DuckDuckGo AI, Applebot-Extended, and Meta-ExternalFetcher.
+* Improved crawler tracking for non-post frontend URLs such as archives, taxonomy pages, and other site URLs.
+* Improved site-wide reporting so the latest page visited by each crawler is more accurate.
+* Improved admin bar reporting for both singular content and non-singular frontend URLs.
+* Improved robots.txt reporting with clearer diagnostics showing the matched group and rule.
+* Added informational robots status handling for agents that may ignore or bypass robots.txt, such as Google-Agent and Meta-ExternalFetcher.
+* Improved handling of the WordPress “Discourage search engines” setting with clearer blocked-status warnings in the admin interface.
+* Improved storage of recent crawler activity with bounded recent-page history per agent.
+
 = 0.9.1 =
 * Fixed error on any WP archive pages (pages that list posts).
 
