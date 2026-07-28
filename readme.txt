@@ -2,9 +2,9 @@
 Contributors: dizzysoft
 Tags: googlebot, bingbot, gptbot, seo, robots
 Requires at least: 6.0
-Tested up to: 6.9
+Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.9.3
+Stable tag: 0.9.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Crawler Record tells you the last time each of the most common search/chat bots visited (Google, ChatGPT, etc)- and the pages at which they looked. 
@@ -21,6 +21,7 @@ Crawler Record tells you the last time each of the most common search/chat bots 
 - DuckDuckGo
 - Meta
 - Apple
+- Common Crawl
 
 You can view this information:
 
@@ -38,7 +39,7 @@ You can view this information:
 Learn [**how to use this plugin**](https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/).
 
 = Highlights =
-* Supports common user-agent variants for Google, Bing, OpenAI (ChatGPT), Anthropic (Claude), Perplexity, Meta, Apple, and DuckDuckGo.
+* Supports common user-agent variants for Google, Bing, OpenAI (ChatGPT), Anthropic (Claude), Perplexity, Meta, Apple, DuckDuckGo, and Common Crawl.
 * Robots status computed from local robots.txt (physical or virtual) without outbound requests.
 * Clear UI with grouped sections, microsecond timestamps, and a small diagnostics toggle showing the matched robots group and rule.
 
@@ -62,6 +63,20 @@ This plugin can only begin to track crawler/bot visits from the time you have in
 If **Settings → Reading → Discourage search engines** is enabled, so none of these systems are allowed to read the pages on your site. 
 
 == Changelog ==
+= 0.9.4 =
+* Confirmed compatibility with WP 7.0+
+* Improved crawler detection accuracy and reduced false matches- especially with Bing.
+* Made version matching more resilient to future changes.
+* Added support for the Common Crawler (CCBot): https://commoncrawl.org/ccbot
+* Improved handling of user-triggered agents and `robots.txt` behavior.
+* Improved labels and administrative reporting.
+* Added crawler-specific fallback behavior where required.
+* Removed irrelevant history links for non-crawling control tokens.
+* Removed reference to Microsoft Copilot- since it uses the Bingbot.
+
+= 0.9.3 =
+* Minor changes and updates.
+
 = 0.9.2 =
 * Added Recent Pages history for each crawler.
 * Added support for additional crawler variants including Google-Agent (mobile and desktop), Google-Extended, Bing (Search, Chat, and Copilot), Claude-SearchBot, Perplexity-User, DuckDuckGo AI, Applebot-Extended, and Meta-ExternalFetcher.

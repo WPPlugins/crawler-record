@@ -3,9 +3,9 @@
  * Plugin Name: Crawler Record
  * Plugin URI:  https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/
  * Description: Are the most common search and chat (AI/LLM) bots able to access the pages on your website? Crawler Record can tell you the last time each of the most common search/chat bots visited -and which pages at which they looked. 
- * Version:     0.9.3
+ * Version:     0.9.4
  * Requires at least: 6.0
- * Tested up to: 6.9
+ * Tested up to: 7.0
  * Requires PHP: 7.4
  * Author:      dizzysoft
  * Author URI:  https://www.dizzysoft.com/
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'DZCR_CRAWLER_RECORD_VERSION', '0.9.3' );
+define( 'DZCR_CRAWLER_RECORD_VERSION', '0.9.4' );
 define( 'DZCR_ADMIN_SLUG', 'dzcr-crawler-record' );
 define( 'DZCR_AGENT_DETAIL_SLUG', 'dzcr-crawler-record-agent-history' );
 
@@ -78,23 +78,18 @@ class dzcr_Crawler_Record {
         'Bing' => [
             'doc'   => 'https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0',
             'items' => [
-                // Mobile: must contain bingbot + (Mobile|Android)
+                // Mobile: documented Chromium/Android form with Bing's canonical crawler URL.
                 'bingbot_mobile' => [
                     'label'   => 'Bingbot Mobile',
-                    'pattern' => '#^(?=.*\bbingbot/\d+(?:\.\d+)?\b)(?=.*\b(?:Mobile|Android)\b)[\s\S]*$#i',
+                    'pattern' => '#^(?=.*\bbingbot/\d+(?:\.\d+)?\b)(?=.*\bAndroid\b)(?=.*\bMobile\b)(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\+https?://www\.bing\.com/bingbot\.htm)[\s\S]*$#i',
                 ],
 
-                // Desktop: Chromium-based; must contain bingbot + Chrome; forbid Mobile/Android
+                // Desktop: support both Chromium-based and documented non-Chromium forms; forbid Mobile/Android.
                 'bingbot_desktop' => [
                     'label'   => 'Bingbot Desktop',
-                    'pattern' => '#^(?=.*\bbingbot/\d+(?:\.\d+)?\b)(?=.*\bChrome/\d)(?!.*\b(?:Mobile|Android)\b)[\s\S]*$#i',
+                    'pattern' => '#^(?=.*\bbingbot/\d+(?:\.\d+)?\b)(?=.*\+https?://www\.bing\.com/bingbot\.htm)(?!.*\b(?:Mobile|Android)\b)[\s\S]*$#i',
                 ],
 
-                // Search / Chat / Copilot: distinct UA (BingBot/1.x) and doc URL ".../bot.html"
-                'bing_search_chat' => [
-                    'label'   => 'Bing (Search, Chat, and Copilot)',
-                    'pattern' => '#^(?=.*\bBingBot/\d+(?:\.\d+)?\b)(?=.*\+https?://www\.bing\.com/bot\.html)(?!.*\bbingbot/\d)[\s\S]*$#i',
-                ],
             ],
         ],
 
@@ -103,15 +98,15 @@ class dzcr_Crawler_Record {
             'items' => [
                 'openai_oai_searchbot' => [
                     'label'   => 'OAI-SearchBot',
-                    'pattern' => '#OAI-SearchBot/\d+(?:\.\d+)?#i',
+                    'pattern' => '#^(?=.*(?:^|[;\s])OAI-SearchBot/\d+(?:\.\d+)?(?:;|\s|$))(?=.*\+https://openai\.com/searchbot(?:\s|$))[\s\S]*$#i',
                 ],
                 'openai_chatgpt_user' => [
                     'label'   => 'ChatGPT-User',
-                    'pattern' => '#ChatGPT-User/\d+(?:\.\d+)?#i',
+                    'pattern' => '#^(?=.*(?:^|[;\s])ChatGPT-User/\d+(?:\.\d+)?(?:;|\s|$))(?=.*\+https://openai\.com/bot(?:\s|$))[\s\S]*$#i',
                 ],
                 'openai_gptbot' => [
                     'label'   => 'GPTBot',
-                    'pattern' => '#GPTBot/\d+(?:\.\d+)?#i',
+                    'pattern' => '#^(?=.*(?:^|[;\s])GPTBot/\d+(?:\.\d+)?(?:;|\s|$))(?=.*\+https://openai\.com/gptbot(?:\s|$))[\s\S]*$#i',
                 ],
             ],
         ],
@@ -121,15 +116,15 @@ class dzcr_Crawler_Record {
             'items' => [
                 'claude_bot' => [
                     'label'   => 'ClaudeBot',
-                    'pattern' => '#ClaudeBot/\d+(?:\.\d+)?#i',
+                    'pattern' => '#(?<![A-Za-z0-9_-])ClaudeBot(?:/\d+(?:\.\d+)*)?(?![A-Za-z0-9_.-])#i',
                 ],
                 'claude_user' => [
                     'label'   => 'Claude-User',
-                    'pattern' => '#Claude-User/\d+(?:\.\d+)?#i',
+                    'pattern' => '#(?<![A-Za-z0-9_-])Claude-User(?:/\d+(?:\.\d+)*)?(?![A-Za-z0-9_.-])#i',
                 ],
                 'claude_searchbot' => [
                     'label'   => 'Claude-SearchBot',
-                    'pattern' => '#Claude-SearchBot/\d+(?:\.\d+)?#i',
+                    'pattern' => '#(?<![A-Za-z0-9_-])Claude-SearchBot(?:/\d+(?:\.\d+)*)?(?![A-Za-z0-9_.-])#i',
                 ],
             ],
         ],
@@ -139,11 +134,11 @@ class dzcr_Crawler_Record {
             'items' => [
                 'perplexity_bot' => [
                     'label'   => 'PerplexityBot',
-                    'pattern' => '#PerplexityBot/\d+(?:\.\d+)?#i',
+                    'pattern' => '#^(?=.*(?:^|[;\s])PerplexityBot/\d+(?:\.\d+)*(?:;|\s|$))(?=.*\+https://perplexity\.ai/perplexitybot(?:\s|$))[\s\S]*$#i',
                 ],
                 'perplexity_user' => [
                     'label'   => 'Perplexity-User',
-                    'pattern' => '#Perplexity-User/\d+(?:\.\d+)?#i',
+                    'pattern' => '#^(?=.*(?:^|[;\s])Perplexity-User/\d+(?:\.\d+)*(?:;|\s|$))(?=.*\+https://perplexity\.ai/perplexity-user(?:\s|$))[\s\S]*$#i',
                 ],
             ],
         ],
@@ -153,15 +148,15 @@ class dzcr_Crawler_Record {
             'items' => [
                 'meta_externalagent' => [
                     'label'   => 'Meta-ExternalAgent',
-                    'pattern' => '#meta-externalagent/\d+(?:\.\d+)?#i',
+                    'pattern' => '#(?<![A-Za-z0-9_-])meta-externalagent/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
                 ],
                 'meta_externalfetcher' => [
                     'label'   => 'Meta-ExternalFetcher',
-                    'pattern' => '#meta-externalfetcher/\d+(?:\.\d+)?#i',
+                    'pattern' => '#(?<![A-Za-z0-9_-])meta-externalfetcher/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
                 ],
                 'meta_webindexer' => [
                     'label'   => 'Meta-WebIndexer',
-                    'pattern' => '#meta-webindexer/\d+(?:\.\d+)?#i',
+                    'pattern' => '#(?<![A-Za-z0-9_-])meta-webindexer/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
                 ],
             ],
         ],
@@ -171,7 +166,7 @@ class dzcr_Crawler_Record {
             'items' => [
                 'applebot' => [
                     'label'   => 'Applebot',
-                    'pattern' => '#Applebot/\d+(?:\.\d+)?#i',
+                    'pattern' => '#^(?=.*(?:^|[;\s(])Applebot/\d+(?:\.\d+)*(?:;|\s|\)|$))(?=.*\+https?://www\.apple\.com/go/applebot(?:\s|\)|$))[\s\S]*$#i',
                 ],
 
                 // Robots-only (does not crawl pages)
@@ -187,11 +182,21 @@ class dzcr_Crawler_Record {
             'items' => [
                 'duckduckgo_search' => [
                     'label'   => 'DuckDuckGo Search',
-                    'pattern' => '#DuckDuckBot/\d+(?:\.\d+)?#i',
+                    'pattern' => '#^(?=.*(?:^|[;\s(])DuckDuckBot/\d+(?:\.\d+)*(?:;|\s|\)|$))(?=.*\+https?://duckduckgo\.com/duckduckbot\.html(?:\s|\)|$))[\s\S]*$#i',
                 ],
                 'duckduckgo_ai' => [
-                    'label'   => 'DuckDuckGo AI',
-                    'pattern' => '#(?=.*DuckAssistBot)(?:.*?/\d+(?:\.\d+)?)?.*#i',
+                    'label'   => 'DuckAssistBot',
+                    'pattern' => '#^(?=.*(?:^|[;\s(])DuckAssistBot/\d+(?:\.\d+)*(?:;|\s|\)|$))(?=.*\+https?://duckduckgo\.com/duckassistbot\.html(?:\s|\)|$))[\s\S]*$#i',
+                ],
+            ],
+        ],
+
+        'Common Crawl' => [
+            'doc'   => 'https://commoncrawl.org/ccbot',
+            'items' => [
+                'commoncrawl_ccbot' => [
+                    'label'   => 'CCBot',
+                    'pattern' => '#^CCBot/\d+(?:\.\d+)*\s+\(https?://commoncrawl\.org/faq/?\)\s*$#i',
                 ],
             ],
         ],
@@ -900,7 +905,11 @@ class dzcr_Crawler_Record {
                 }
 
                 echo '<td>' . wp_kses_post( $this->render_status_badge_expandable( $status, $diag ) ) . '</td>';
-                echo '<td><a href="' . esc_url( $this->agent_detail_url( $key ) ) . '">' . esc_html__( 'View Recent Pages', 'crawler-record' ) . '</a></td>';
+                if ( $show_last_fields_as_na ) {
+                    echo '<td><em>N/A</em></td>';
+                } else {
+                    echo '<td><a href="' . esc_url( $this->agent_detail_url( $key ) ) . '">' . esc_html__( 'View Recent Pages', 'crawler-record' ) . '</a></td>';
+                }
                 echo '</tr>';
             }
         }
@@ -1162,9 +1171,7 @@ class dzcr_Crawler_Record {
             // Bing
             case 'bingbot_desktop':
             case 'bingbot_mobile':
-            case 'bing_search_chat':
-            case 'microsoft_copilot':
-                return ['bingbot'];                   // Chat + Copilot respect "bingbot"
+                return ['bingbot'];
 
             // OpenAI
             case 'openai_oai_searchbot': return ['OAI-SearchBot'];
@@ -1198,6 +1205,9 @@ class dzcr_Crawler_Record {
             // DuckDuckGo
             case 'duckduckgo_search':    return ['DuckDuckBot'];
             case 'duckduckgo_ai':        return ['DuckAssistBot'];
+
+            // Common Crawl
+            case 'commoncrawl_ccbot':     return ['CCBot'];
 
             // Your crawler
             case 'dizzysoft':            return ['dizzysoft'];
@@ -1238,19 +1248,7 @@ class dzcr_Crawler_Record {
      */
     private function select_robots_group(string $robots_txt, array $tokens) {
         $groups = $this->parse_robots_groups($robots_txt); // [['agents'=>[], 'rules'=>[]], ...]
-        $tokens = array_map([$this,'normalize_hyphens'],$tokens);
-
-        $best = null; $bestLen = -1;
-        foreach ($groups as $g) {
-            foreach ($g['agents'] as $ua) {
-                $ua = $this->normalize_hyphens(trim($ua));
-                foreach ($tokens as $t) {
-                    if (strcasecmp($ua, $t) === 0 && strlen($ua) > $bestLen) {
-                        $best = $g; $bestLen = strlen($ua);
-                    }
-                }
-            }
-        }
+        $best   = $this->select_robots_group_exact_from_groups( $groups, $tokens );
         if ($best) return $best;
 
         // wildcard fallback: a group with exactly '*'
@@ -1260,6 +1258,61 @@ class dzcr_Crawler_Record {
             }
         }
         return ['agents'=>[], 'rules'=>[]];
+    }
+
+    /**
+     * Selects an exact user-agent group without applying the wildcard fallback.
+     *
+     * @param array<int,array{agents:array<string>,rules:array<mixed>}> $groups Parsed robots.txt groups.
+     * @param array<string> $tokens Canonical user-agent tokens to match.
+     * @return array{agents:array<string>,rules:array<mixed>}|null Exact matching group, or null.
+     */
+    private function select_robots_group_exact_from_groups( array $groups, array $tokens ) {
+        $tokens  = array_map( [ $this, 'normalize_hyphens' ], $tokens );
+        $best    = null;
+        $bestLen = -1;
+
+        foreach ( $groups as $group ) {
+            foreach ( $group['agents'] as $ua ) {
+                $ua = $this->normalize_hyphens( trim( $ua ) );
+                foreach ( $tokens as $token ) {
+                    if ( 0 === strcasecmp( $ua, $token ) && strlen( $ua ) > $bestLen ) {
+                        $best    = $group;
+                        $bestLen = strlen( $ua );
+                    }
+                }
+            }
+        }
+
+        return $best;
+    }
+
+    /**
+     * Selects the robots.txt group for an agent, including documented agent-specific fallbacks.
+     *
+     * Applebot follows Googlebot directives when no Applebot group exists, before falling back
+     * to the wildcard group. Other agents retain the standard exact-token then wildcard behavior.
+     *
+     * @param string $robots_txt Raw robots.txt contents.
+     * @param string $agent_key Internal crawler identifier.
+     * @return array{agents:array<string>,rules:array<mixed>} Selected group.
+     */
+    private function select_robots_group_for_agent( string $robots_txt, string $agent_key ): array {
+        if ( 'applebot' === strtolower( $agent_key ) ) {
+            $groups = $this->parse_robots_groups( $robots_txt );
+
+            $group = $this->select_robots_group_exact_from_groups( $groups, [ 'Applebot' ] );
+            if ( null !== $group ) {
+                return $group;
+            }
+
+            $group = $this->select_robots_group_exact_from_groups( $groups, [ 'Googlebot' ] );
+            if ( null !== $group ) {
+                return $group;
+            }
+        }
+
+        return $this->select_robots_group( $robots_txt, $this->robots_tokens_for_key( $agent_key ) );
     }
 
     /**
@@ -1418,8 +1471,7 @@ class dzcr_Crawler_Record {
      * @return bool True when crawling is permitted, false when disallowed.
      */
     private function robots_txt_allows(string $robots_txt, string $agent_key, string $path): bool {
-        $tokens = $this->robots_tokens_for_key($agent_key);          // e.g., ['Googlebot']
-        $group  = $this->select_robots_group($robots_txt, $tokens);  // picks exact UA group or wildcard
+        $group = $this->select_robots_group_for_agent( $robots_txt, $agent_key );
 
         // normalize path
         $path = (string) $path;
@@ -1458,6 +1510,28 @@ class dzcr_Crawler_Record {
      * @return array{state:string,reason:string}<p>Possible `state` values: `allowed`, `blocked`, `unknown`.</p>
      */
     public function robots_status_for_agent_path( $agent_key, $path, &$diag = null ) {
+        if ( 'perplexity_user' === $agent_key ) {
+            $reason = __( 'Perplexity documents that Perplexity-User is user-triggered and generally ignores robots.txt.', 'crawler-record' );
+            if ( is_array( $diag ) ) {
+                $diag['group'] = 'Perplexity-User';
+                $diag['rule']  = $reason;
+            }
+            return [
+                'state'  => 'info',
+                'reason' => $reason,
+            ];
+        }
+        if ( 'openai_chatgpt_user' === $agent_key ) {
+            $reason = __( 'OpenAI documents that ChatGPT-User is user-triggered and robots.txt rules may not apply.', 'crawler-record' );
+            if ( is_array( $diag ) ) {
+                $diag['group'] = 'ChatGPT-User';
+                $diag['rule']  = $reason;
+            }
+            return [
+                'state'  => 'info',
+                'reason' => $reason,
+            ];
+        }
         if ( in_array( $agent_key, [ 'google_agent_mobile', 'google_agent_desktop' ], true ) ) {
             if ( is_array( $diag ) ) {
                 $diag['group'] = 'Google-Agent';
@@ -1488,7 +1562,7 @@ class dzcr_Crawler_Record {
         }
         $allowed = $this->robots_txt_allows( $robots, $agent_key, $path );
         if ( is_array( $diag ) ) {
-            $g = $this->select_robots_group( $robots, $this->robots_tokens_for_key( $agent_key ) );
+            $g = $this->select_robots_group_for_agent( $robots, $agent_key );
             $diag['group'] = $g['agents'][0] ?? '(none)';
             $diag['rule']  = '(longest path)';
         }
