@@ -1,0 +1,852 @@
+/*
+ * Crawler Record admin presentation.
+ *
+ * PHP provides accessible tables and headings as the baseline. JavaScript adds chart
+ * markup using the dzcr-prefixed hooks below. Rules are scoped to plugin containers or
+ * WordPress admin wrappers so they do not alter editor or third-party plugin controls.
+ *
+ * @since 1.0.0
+ */
+
+/*
+ * Shared content foundations.
+ *
+ * These rules constrain explanatory copy to a readable measure and give notices,
+ * legends, and contextual panels a consistent visual relationship to WordPress admin.
+ */
+.wrap > p,
+.dzcr-activity-heading p,
+.dzcr-recency-overview > p,
+.dzcr-agent-description,
+.dzcr-status-scope,
+.wrap .notice > p {
+	max-width: 820px;
+}
+
+.dzcr-agent-description {
+	box-sizing: border-box;
+	margin: 10px 0 18px;
+	padding: 12px 16px;
+	border-left: 4px solid #72aee6;
+	background: #f0f6fc;
+}
+
+.dzcr-agent-description p {
+	margin: 0 0 8px;
+}
+
+.dzcr-agent-description p:last-child {
+	margin-bottom: 0;
+}
+
+.dzcr-report-intro {
+	box-sizing: border-box;
+	max-width: 820px;
+	margin: 12px 0 18px;
+	padding: 14px 16px;
+	border-left: 4px solid #00a32a;
+	background: #edfaef;
+}
+
+.dzcr-report-intro p {
+	margin: 0 0 10px;
+}
+
+.dzcr-report-intro p:last-child {
+	margin-bottom: 0;
+}
+
+.dzcr-report-intro-redirects {
+	border-left-color: #dba617;
+	background: #fcf9e8;
+}
+
+.dzcr-report-intro-errors {
+	border-left-color: #d63638;
+	background: #fcf0f1;
+}
+
+/*
+ * Dashboard layout and filter controls.
+ *
+ * Cards summarize retained activity before the progressively enhanced chart grid.
+ * Recency controls use both text and color, with pressed and focus states that remain
+ * visible independently of the selected WordPress admin color scheme.
+ */
+.dzcr-activity {
+    margin: 18px 0 24px;
+    padding: 18px;
+    background: #fff;
+    border: 1px solid #c3c4c7;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, .04);
+}
+
+.dzcr-activity-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+.dzcr-activity-heading h2 {
+    margin: 0 0 6px;
+}
+
+.dzcr-activity-heading p {
+    margin: 0;
+    color: #50575e;
+}
+
+.dzcr-recency-overview {
+    margin: 18px 0;
+    padding: 18px;
+    border: 1px solid #c3c4c7;
+    background: #fff;
+}
+
+.dzcr-recency-overview > h2 {
+    margin: 0 0 6px;
+}
+
+.dzcr-recency-overview > p {
+    margin: 0 0 14px;
+    color: #50575e;
+}
+
+.dzcr-status-scope {
+	margin: 12px 0 0;
+	padding: 8px 10px;
+	border-left: 4px solid #72aee6;
+	background: #f0f6fc;
+}
+
+.dzcr-activity-start-note {
+	margin: 8px 0 0;
+	color: #50575e;
+	font-style: italic;
+}
+
+.dzcr-recency-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.dzcr-recency-filter {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+    background: #f6f7f7;
+    color: #1d2327;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.dzcr-recency-filter:hover {
+    border-color: #2271b1;
+    background: #fff;
+}
+
+.dzcr-recency-filter:focus-visible {
+    border-color: #2271b1;
+    box-shadow: 0 0 0 1px #2271b1;
+    outline: 2px solid transparent;
+}
+
+.dzcr-recency-filter.is-active {
+    border-color: #2271b1;
+    box-shadow: inset 0 0 0 1px #2271b1;
+    background: #f0f6fc;
+}
+
+.dzcr-recency-icon {
+	min-width: 1.1em;
+	font-size: 24px;
+    line-height: 1;
+	text-align: center;
+}
+
+.dzcr-recency-icon,
+.dzcr-recency-dot,
+.dzcr-recency-key span > span[aria-hidden="true"] {
+	color: #646970;
+}
+
+.dzcr-recency-label {
+	display: block;
+    font-weight: 600;
+}
+
+.dzcr-recency-text small {
+	display: block;
+	margin-top: 3px;
+	color: #50575e;
+}
+
+.dzcr-recency-count {
+    color: #1d2327;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.dzcr-recency-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
+.dzcr-data-notes {
+	max-width: 820px;
+	margin: 24px 0 0;
+	padding-top: 16px;
+	border-top: 1px solid #dcdcde;
+}
+
+.dzcr-data-notes h2 {
+	margin: 0 0 6px;
+	font-size: 1.1em;
+}
+
+.dzcr-data-notes p {
+	margin: 0;
+	color: #50575e;
+}
+
+.dzcr-show-all.is-active {
+    border-color: #2271b1;
+    box-shadow: 0 0 0 1px #2271b1;
+}
+
+.dzcr-show-all[hidden] {
+	display: none;
+}
+
+.dzcr-cards {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(120px, 1fr));
+    gap: 10px;
+    margin: 18px 0;
+}
+
+.dzcr-card {
+    padding: 14px;
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+    background: #f6f7f7;
+}
+
+.dzcr-card-successes {
+	border-color: #8ed39b;
+	background: #edfaef;
+}
+
+.dzcr-card-redirects {
+	border-color: #dba617;
+	background: #fcf9e8;
+}
+
+.dzcr-card-statuses {
+	border-color: #e6a2a3;
+	background: #fcf0f1;
+}
+
+.dzcr-card-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.dzcr-card-link:hover {
+    border-color: #2271b1;
+    color: inherit;
+}
+
+.dzcr-card-link:focus {
+    border-color: #2271b1;
+    box-shadow: 0 0 0 1px #2271b1;
+    color: inherit;
+    outline: 2px solid transparent;
+}
+
+.dzcr-card-label,
+.dzcr-card-context {
+    display: block;
+    color: #50575e;
+}
+
+.dzcr-card-label {
+	font-weight: 600;
+}
+
+.dzcr-card strong {
+    display: block;
+	margin: 6px 0 4px;
+    font-size: 24px;
+    line-height: 1.1;
+}
+
+.dzcr-card-context {
+	line-height: 1.35;
+}
+
+.dzcr-dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+}
+
+.dzcr-dashboard-grid-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dzcr-dashboard-grid-all {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dzcr-dashboard-grid-stale {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dzcr-dashboard-grid-all #dzcr-timeline-panel,
+.dzcr-dashboard-grid-report #dzcr-timeline-panel,
+.dzcr-dashboard-grid-recent #dzcr-timeline-panel {
+	grid-column: 1 / -1;
+	order: -1;
+}
+
+.dzcr-dashboard-grid-all #dzcr-response-panel {
+	order: 1;
+}
+
+.dzcr-dashboard-grid-all #dzcr-staleness-panel {
+	order: 2;
+}
+
+.dzcr-dashboard-grid-stale #dzcr-response-panel {
+	order: -1;
+}
+
+.dzcr-dashboard-single {
+    margin-top: 14px;
+}
+
+.dzcr-activity .dzcr-cards[hidden],
+.dzcr-activity .dzcr-dashboard-grid[hidden],
+.dzcr-activity .dzcr-dashboard-single[hidden],
+.dzcr-activity .dzcr-panel[hidden] {
+	display: none;
+}
+
+.dzcr-panel {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+}
+
+.dzcr-panel h3 {
+    margin: 0 0 12px;
+}
+
+.dzcr-table-scroll {
+    overflow: auto;
+}
+
+.dzcr-top-urls-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.dzcr-top-urls-table th:last-child,
+.dzcr-top-urls-table td:last-child {
+    width: 60px;
+}
+
+.dzcr-top-urls-table th:first-child,
+.dzcr-top-urls-table td:first-child,
+.dzcr-top-urls-table a {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
+}
+
+/*
+ * Progressive chart primitives generated by admin.js.
+ *
+ * Bars, donut segments, timeline points, legends, and tooltips inherit typography
+ * from the server-rendered report. SVG graphics always retain adjacent textual labels
+ * so color and pointer interaction are never the only ways to understand the data.
+ */
+.dzcr-bar-row {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    margin: 8px 0;
+}
+
+.dzcr-bar-row > span {
+    overflow-wrap: anywhere;
+}
+
+.dzcr-bar-track {
+    height: 10px;
+    overflow: hidden;
+    background: #f0f0f1;
+    border-radius: 5px;
+}
+
+.dzcr-bar-fill {
+    height: 100%;
+    background: #2271b1;
+}
+
+.dzcr-empty {
+    color: #646970;
+    font-style: italic;
+}
+
+.dzcr-url-note {
+    display: block;
+    margin-top: 3px;
+    color: #646970;
+    font-size: 12px;
+}
+
+.dzcr-donut-chart,
+.dzcr-line-chart {
+    min-height: 220px;
+}
+
+.dzcr-donut-wrap {
+    display: grid;
+    grid-template-columns: minmax(130px, 160px) minmax(120px, 1fr);
+    gap: 16px;
+    align-items: center;
+}
+
+.dzcr-donut-wrap svg,
+.dzcr-line-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.dzcr-line-chart svg {
+    overflow: visible;
+}
+
+.dzcr-line-chart {
+    position: relative;
+}
+
+.dzcr-donut-total {
+    fill: #1d2327;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.dzcr-donut-caption {
+    fill: #646970;
+    font-size: 10px;
+}
+
+.dzcr-donut-legend {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dzcr-donut-legend li {
+    display: grid;
+    grid-template-columns: 12px 1fr auto;
+    gap: 7px;
+    align-items: center;
+    margin: 7px 0;
+}
+
+.dzcr-donut-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.dzcr-line-grid {
+    stroke: #dcdcde;
+    stroke-width: 1;
+}
+
+.dzcr-line-axis {
+    fill: #646970;
+    font-size: 13px;
+}
+
+.dzcr-line-path {
+    fill: none;
+    stroke: #2271b1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 3;
+}
+
+.dzcr-line-point {
+    fill: #fff;
+    pointer-events: none;
+    stroke: #2271b1;
+    stroke-width: 2;
+}
+
+.dzcr-line-hit {
+    fill: transparent;
+    outline: none;
+    stroke: none;
+}
+
+.dzcr-line-hit:focus {
+    fill: rgba(34, 113, 177, 0.12);
+    stroke: #2271b1;
+    stroke-width: 2;
+}
+
+.dzcr-line-hit:hover + .dzcr-line-point,
+.dzcr-line-hit:focus + .dzcr-line-point {
+    fill: #2271b1;
+}
+
+.dzcr-line-tooltip {
+    position: absolute;
+    z-index: 2;
+    min-width: 120px;
+    max-width: 220px;
+    padding: 7px 9px;
+    border-radius: 3px;
+    background: #1d2327;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, .25);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.35;
+    pointer-events: none;
+    text-align: center;
+}
+
+.dzcr-line-tooltip[hidden] {
+    display: none;
+}
+
+.dzcr-line-tooltip strong,
+.dzcr-line-tooltip span {
+    display: block;
+}
+
+/*
+ * Server-rendered crawler and status-report tables.
+ *
+ * These tables are the no-JavaScript baseline and remain the authoritative detailed
+ * view. JavaScript changes row visibility only; it does not replace their content.
+ */
+.dzcr-agents-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.dzcr-recency-key {
+    display: flex;
+    gap: 8px 18px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 14px 0 8px;
+    padding: 8px 10px;
+    border: 1px solid #c3c4c7;
+    background: #fff;
+}
+
+.dzcr-recency-key span {
+    white-space: nowrap;
+}
+
+.dzcr-recency-dot {
+    display: inline-block;
+    margin-right: 6px;
+	min-width: 1.1em;
+	font-size: 17px;
+	line-height: 1;
+	text-align: center;
+	vertical-align: -1px;
+}
+
+.dzcr-redirect-destination {
+    margin-top: 6px;
+    padding-left: 14px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.dzcr-report-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.dzcr-report-table {
+    min-width: 900px;
+    table-layout: fixed;
+}
+
+.dzcr-report-table th:nth-child(1),
+.dzcr-report-table td:nth-child(1) {
+    width: 18%;
+}
+
+.dzcr-report-table th:nth-child(2),
+.dzcr-report-table td:nth-child(2) {
+    width: 18%;
+}
+
+.dzcr-report-table th:nth-child(3),
+.dzcr-report-table td:nth-child(3) {
+    width: 54%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.dzcr-report-table th:nth-child(4),
+.dzcr-report-table td:nth-child(4) {
+    width: 10%;
+}
+
+.dzcr-pagination {
+    margin: 16px 0;
+}
+
+.dzcr-pagination .page-numbers {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 0;
+}
+
+.dzcr-pagination .page-numbers li {
+    margin: 0;
+}
+
+.dzcr-agents-table {
+    min-width: 980px;
+    table-layout: fixed;
+}
+
+.dzcr-agents-table .dzcr-col-agent {
+    width: 15%;
+}
+
+.dzcr-agents-table .dzcr-col-seen {
+    width: 12%;
+}
+
+.dzcr-agents-table .dzcr-col-page {
+    width: 36%;
+}
+
+.dzcr-agents-table .dzcr-col-http {
+    width: 8%;
+}
+
+.dzcr-agents-table .dzcr-col-robots {
+    width: 17%;
+}
+
+.dzcr-agents-table .dzcr-col-recent {
+    width: 12%;
+}
+
+.dzcr-agents-table td {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.dzcr-agents-table tr[hidden] {
+    display: none !important;
+}
+
+/*
+ * Intermediate responsive layout.
+ *
+ * Multi-column dashboards collapse before WordPress's mobile breakpoint so charts
+ * preserve usable labels and pointer targets on narrow administration screens.
+ */
+@media (max-width: 1100px) {
+    .dzcr-cards {
+        grid-template-columns: repeat(2, minmax(140px, 1fr));
+    }
+
+    .dzcr-dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+
+	.dzcr-dashboard-grid-all #dzcr-timeline-panel,
+	.dzcr-dashboard-grid-report #dzcr-timeline-panel,
+	.dzcr-dashboard-grid-recent #dzcr-timeline-panel,
+	.dzcr-dashboard-grid-all #dzcr-response-panel,
+	.dzcr-dashboard-grid-all #dzcr-staleness-panel,
+	.dzcr-dashboard-grid-stale #dzcr-response-panel {
+		grid-column: auto;
+		order: 0;
+	}
+
+	.dzcr-recency-overview-grid {
+		grid-template-columns: 1fr;
+	}
+
+    .dzcr-activity-heading {
+        flex-direction: column;
+    }
+}
+
+/*
+ * Narrow-screen table presentation.
+ *
+ * Header cells are visually hidden and data-label attributes reproduce their meaning
+ * inside each row, turning wide reports into labelled cards without changing the
+ * underlying accessible table structure.
+ */
+@media (max-width: 782px) {
+	.dzcr-meta-table thead,
+	.dzcr-history-table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		clip-path: inset(50%);
+	}
+
+	.dzcr-meta-table,
+	.dzcr-meta-table tbody,
+	.dzcr-meta-table tr,
+	.dzcr-meta-table td,
+	.dzcr-history-table,
+	.dzcr-history-table tbody,
+	.dzcr-history-table tr,
+	.dzcr-history-table td {
+		display: block;
+		width: auto !important;
+	}
+
+	.dzcr-meta-table td,
+	.dzcr-history-table td {
+		display: grid;
+		grid-template-columns: 100px minmax(0, 1fr);
+		gap: 10px;
+		overflow-wrap: anywhere;
+	}
+
+	.dzcr-meta-table td::before,
+	.dzcr-history-table td::before {
+		content: attr(data-label);
+		color: #50575e;
+		font-weight: 600;
+	}
+	.dzcr-report-table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		clip-path: inset(50%);
+	}
+
+	.dzcr-report-table,
+	.dzcr-report-table tbody,
+	.dzcr-report-table tr,
+	.dzcr-report-table td {
+		display: block;
+		width: auto !important;
+	}
+
+	.dzcr-report-table {
+		min-width: 0;
+	}
+
+	.dzcr-report-table tr {
+		padding: 6px 0;
+		border-bottom: 1px solid #c3c4c7;
+	}
+
+	.dzcr-report-table td {
+		display: grid;
+		grid-template-columns: 100px minmax(0, 1fr);
+		gap: 10px;
+		border: 0;
+	}
+
+	.dzcr-report-table td::before {
+		content: attr(data-label);
+		color: #50575e;
+		font-weight: 600;
+	}
+
+    .dzcr-agents-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+    }
+
+    .dzcr-agents-table,
+    .dzcr-agents-table tbody,
+    .dzcr-agents-table tr,
+    .dzcr-agents-table td {
+        display: block;
+        width: auto;
+    }
+
+    .dzcr-agents-table {
+        min-width: 0;
+    }
+
+    .dzcr-agents-table colgroup {
+        display: none;
+    }
+
+    .dzcr-agents-table tr:not(.dzcr-agent-group) {
+        padding: 6px 0;
+        border-bottom: 1px solid #c3c4c7;
+    }
+
+    .dzcr-agents-table td {
+        display: grid;
+        grid-template-columns: 100px minmax(0, 1fr);
+        gap: 10px;
+        border: 0;
+        text-align: left !important;
+    }
+
+    .dzcr-agents-table td::before {
+        content: attr(data-label);
+        color: #50575e;
+        font-weight: 600;
+    }
+
+    .dzcr-agents-table .dzcr-agent-group {
+        padding: 0;
+    }
+
+    .dzcr-agents-table .dzcr-agent-group td {
+        display: block;
+    }
+
+    .dzcr-agents-table .dzcr-agent-group td::before {
+        content: none;
+    }
+
+    .dzcr-donut-wrap {
+        grid-template-columns: 130px minmax(120px, 1fr);
+    }
+}

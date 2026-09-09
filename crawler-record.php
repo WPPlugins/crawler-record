@@ -2,10 +2,10 @@
 /**
  * Plugin Name: Crawler Record
  * Plugin URI:  https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/
- * Description: Are the most common search and chat (AI/LLM) bots able to access the pages on your website? Crawler Record can tell you the last time each of the most common search/chat bots visited -and which pages at which they looked. 
- * Version:     0.9.4
+ * Description: See when common search and AI crawlers visit your WordPress site, which pages they request, and how your site responds.
+ * Version:     1.0.0
  * Requires at least: 6.0
- * Tested up to: 7.0
+ * Tested up to: 7.1
  * Requires PHP: 7.4
  * Author:      dizzysoft
  * Author URI:  https://www.dizzysoft.com/
@@ -13,220 +13,315 @@
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: crawler-record
  * Domain Path: /languages
+ *
+ * @package CrawlerRecord
+ * @since 1.0.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'DZCR_CRAWLER_RECORD_VERSION', '0.9.4' );
-define( 'DZCR_ADMIN_SLUG', 'dzcr-crawler-record' );
-define( 'DZCR_AGENT_DETAIL_SLUG', 'dzcr-crawler-record-agent-history' );
+if ( ! defined( 'DZCR_CRAWLER_RECORD_VERSION' ) ) {
+	/**
+	 * Identifies the installed plugin build for asset cache invalidation.
+	 *
+	 * @since 1.0.0
+	 */
+	define( 'DZCR_CRAWLER_RECORD_VERSION', '1.0.0' );
+}
+if ( ! defined( 'DZCR_ADMIN_SLUG' ) ) {
+	/**
+	 * Identifies the main Crawler Record administration page.
+	 *
+	 * @since 1.0.0
+	 */
+    define( 'DZCR_ADMIN_SLUG', 'dzcr-crawler-record' );
+}
+if ( ! defined( 'DZCR_AGENT_DETAIL_SLUG' ) ) {
+	/**
+	 * Identifies the hidden report for one crawler's retained history.
+	 *
+	 * @since 1.0.0
+	 */
+	define( 'DZCR_AGENT_DETAIL_SLUG', 'dzcr-crawler-record-agent-history' );
+}
+if ( ! defined( 'DZCR_REDIRECTS_SLUG' ) ) {
+	/**
+	 * Identifies the report containing retained redirect responses.
+	 *
+	 * @since 1.0.0
+	 */
+	define( 'DZCR_REDIRECTS_SLUG', 'dzcr-crawler-record-redirects' );
+}
+if ( ! defined( 'DZCR_SUCCESSES_SLUG' ) ) {
+	/**
+	 * Identifies the report containing retained successful responses.
+	 *
+	 * @since 1.0.0
+	 */
+	define( 'DZCR_SUCCESSES_SLUG', 'dzcr-crawler-record-successes' );
+}
+if ( ! defined( 'DZCR_STATUSES_SLUG' ) ) {
+	/**
+	 * Identifies the report containing retained client-error responses.
+	 *
+	 * @since 1.0.0
+	 */
+	define( 'DZCR_STATUSES_SLUG', 'dzcr-crawler-record-statuses' );
+}
+if ( ! defined( 'DZCR_RESPONSES_SLUG' ) ) {
+	/**
+	 * Preserves the former responses constant for integrations that still reference it.
+	 *
+	 * @since 1.0.0
+	 * @deprecated 1.0.0 Use DZCR_STATUSES_SLUG instead.
+	 */
+	define( 'DZCR_RESPONSES_SLUG', DZCR_STATUSES_SLUG );
+}
+if ( ! defined( 'DZCR_ERRORS_SLUG' ) ) {
+	/**
+	 * Preserves the former errors constant for integrations that still reference it.
+	 *
+	 * @since 1.0.0
+	 * @deprecated 1.0.0 Use DZCR_STATUSES_SLUG instead.
+	 */
+	define( 'DZCR_ERRORS_SLUG', DZCR_STATUSES_SLUG );
+}
 
+// Load independently testable services before registering any WordPress hooks. If a
+// service is missing or fails to load, the plugin remains inert instead of affecting
+// front-end requests or administrator screens.
+$dzcr_dependencies = array(
+	'/includes/class-dzcr-agent-definitions.php',
+	'/includes/class-dzcr-agent-registry.php',
+	'/includes/class-dzcr-storage.php',
+	'/includes/class-dzcr-robots-evaluator.php',
+	'/includes/class-dzcr-admin-presenter.php',
+	'/includes/class-dzcr-migrations.php',
+);
+foreach ( $dzcr_dependencies as $dzcr_dependency ) {
+	$dzcr_dependency_path = __DIR__ . $dzcr_dependency;
+	if ( ! is_readable( $dzcr_dependency_path ) ) {
+		return;
+	}
+	try {
+		require_once $dzcr_dependency_path;
+	} catch ( Throwable $dzcr_dependency_error ) {
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			@error_log( 'Crawler Record dependency failed: ' . get_class( $dzcr_dependency_error ) );
+		}
+		return;
+	}
+}
+unset( $dzcr_dependencies, $dzcr_dependency, $dzcr_dependency_path, $dzcr_dependency_error );
+
+/**
+ * Runs current-site data corrections during ordinary plugin loading.
+ *
+ * @since 1.0.0
+ */
+function dzcr_maybe_run_data_migrations() {
+	if ( class_exists( 'DZCR_Migrations', false ) ) {
+		DZCR_Migrations::maybe_run();
+	}
+}
+add_action( 'plugins_loaded', 'dzcr_maybe_run_data_migrations', 1 );
+
+/**
+ * Runs data corrections on activation, switching through every site for a
+ * network-wide multisite activation.
+ *
+ * @since 1.0.0
+ *
+ * @param bool $network_wide Whether WordPress is activating the plugin network-wide.
+ */
+function dzcr_activate( $network_wide ) {
+	if ( is_multisite() && $network_wide ) {
+		$site_ids = get_sites( array( 'fields' => 'ids', 'number' => 0 ) );
+		foreach ( $site_ids as $site_id ) {
+			switch_to_blog( (int) $site_id );
+			try {
+				DZCR_Migrations::maybe_run();
+			} finally {
+				restore_current_blog();
+			}
+		}
+		return;
+	}
+	DZCR_Migrations::maybe_run();
+}
+register_activation_hook( __FILE__, 'dzcr_activate' );
+
+if ( ! class_exists( 'dzcr_Crawler_Record', false ) ) {
+
+/**
+ * Coordinates crawler detection, visit persistence, and administrator reporting.
+ *
+ * The controller connects the declarative registry to WordPress request hooks. A
+ * matching GET or HEAD request is staged at `wp`, committed at shutdown so its final
+ * status is known, normalized by DZCR_Storage, and later rendered through protected
+ * admin screens. Supporting classes keep matching, storage, robots policy, and shared
+ * presentation independently testable.
+ *
+ * @since 1.0.0
+ */
 class dzcr_Crawler_Record {
 
-    // https://www.searchenginejournal.com/ai-crawler-user-agents-list/558130/
-    private $dzcr_default_agent_groups = [
-        'Google' => [
-            'doc'   => 'https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers#googlebot',
-            'items' => [
-
-                // Googlebot Smartphone: Android + Mobile Chromium shape + explicit Googlebot token.
-                'googlebot_smartphone' => [
-                    'label'   => 'Googlebot Smartphone',
-                    'pattern' => '#^(?=.*\bAndroid\b)(?=.*\bMobile\b)(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\bcompatible;\s*Googlebot/\d+(?:\.\d+)?;)(?!.*\bGoogle-Agent\b)[\s\S]*$#i',
-                ],
-
-                // Googlebot Desktop: desktop Chromium shape + explicit Googlebot token, excluding mobile markers.
-                'googlebot_desktop' => [
-                    'label'   => 'Googlebot Desktop',
-                    'pattern' => '#^(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\bcompatible;\s*Googlebot/\d+(?:\.\d+)?;)(?!.*\bAndroid\b)(?!.*\bMobile\b)(?!.*\bGoogle-Agent\b)[\s\S]*$#i',
-                ],
-
-                // Legacy short Googlebot string only; no Mozilla wrapper and no Chromium markers.
-                'googlebot_legacy' => [
-                    'label'   => 'Googlebot Legacy',
-                    'pattern' => '#^Googlebot/\d+(?:\.\d+)?\s*\(\+https?://www\.google\.com/bot\.html\)\s*$#i',
-                ],
-
-                // Legacy Mozilla wrapper only; distinct from modern Chromium-based Googlebot strings.
-                'googlebot_legacy_mozilla' => [
-                    'label'   => 'Googlebot Legacy (Mozilla)',
-                    'pattern' => '#^Mozilla/\d+\.\d+\s*\(compatible;\s*Googlebot/\d+(?:\.\d+)?;\s*\+https?://www\.google\.com/bot\.html\)\s*$#i',
-                ],
-
-                // Google-Agent mobile: Android + Mobile Chromium shape + explicit Google-Agent token and doc URL.
-                'google_agent_mobile' => [
-                    'label'   => 'Google-Agent Mobile',
-                    'pattern' => '#^(?=.*\bAndroid\b)(?=.*\bMobile\b)(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\bcompatible;\s*Google-Agent;\s*\+https?://developers\.google\.com/crawling/docs/crawlers-fetchers/google-agent\))(?!.*\bGooglebot(?:/\d+(?:\.\d+)?)?\b)[\s\S]*$#i',
-                ],
-
-                // Google-Agent desktop: desktop Chromium shape + explicit Google-Agent token and doc URL.
-                'google_agent_desktop' => [
-                    'label'   => 'Google-Agent Desktop',
-                    'pattern' => '#^(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\bcompatible;\s*Google-Agent;\s*\+https?://developers\.google\.com/crawling/docs/crawlers-fetchers/google-agent\))(?!.*\bAndroid\b)(?!.*\bMobile\b)(?!.*\bGooglebot(?:/\d+(?:\.\d+)?)?\b)[\s\S]*$#i',
-                ],
-
-                // Google-Extended is NOT an HTTP UA; keep only for robots checks (never matches).
-                'google_extended' => [
-                    'label'   => 'Google-Extended (AI)',
-                    'pattern' => '#(?!.)#',
-                ],
-            ],
-        ],
-
-        'Bing' => [
-            'doc'   => 'https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0',
-            'items' => [
-                // Mobile: documented Chromium/Android form with Bing's canonical crawler URL.
-                'bingbot_mobile' => [
-                    'label'   => 'Bingbot Mobile',
-                    'pattern' => '#^(?=.*\bbingbot/\d+(?:\.\d+)?\b)(?=.*\bAndroid\b)(?=.*\bMobile\b)(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\+https?://www\.bing\.com/bingbot\.htm)[\s\S]*$#i',
-                ],
-
-                // Desktop: support both Chromium-based and documented non-Chromium forms; forbid Mobile/Android.
-                'bingbot_desktop' => [
-                    'label'   => 'Bingbot Desktop',
-                    'pattern' => '#^(?=.*\bbingbot/\d+(?:\.\d+)?\b)(?=.*\+https?://www\.bing\.com/bingbot\.htm)(?!.*\b(?:Mobile|Android)\b)[\s\S]*$#i',
-                ],
-
-            ],
-        ],
-
-        'ChatGPT (OpenAI)' => [
-            'doc'   => 'https://platform.openai.com/docs/bots/',
-            'items' => [
-                'openai_oai_searchbot' => [
-                    'label'   => 'OAI-SearchBot',
-                    'pattern' => '#^(?=.*(?:^|[;\s])OAI-SearchBot/\d+(?:\.\d+)?(?:;|\s|$))(?=.*\+https://openai\.com/searchbot(?:\s|$))[\s\S]*$#i',
-                ],
-                'openai_chatgpt_user' => [
-                    'label'   => 'ChatGPT-User',
-                    'pattern' => '#^(?=.*(?:^|[;\s])ChatGPT-User/\d+(?:\.\d+)?(?:;|\s|$))(?=.*\+https://openai\.com/bot(?:\s|$))[\s\S]*$#i',
-                ],
-                'openai_gptbot' => [
-                    'label'   => 'GPTBot',
-                    'pattern' => '#^(?=.*(?:^|[;\s])GPTBot/\d+(?:\.\d+)?(?:;|\s|$))(?=.*\+https://openai\.com/gptbot(?:\s|$))[\s\S]*$#i',
-                ],
-            ],
-        ],
-
-        'Claude (Anthropic)' => [
-            'doc'   => 'https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler',
-            'items' => [
-                'claude_bot' => [
-                    'label'   => 'ClaudeBot',
-                    'pattern' => '#(?<![A-Za-z0-9_-])ClaudeBot(?:/\d+(?:\.\d+)*)?(?![A-Za-z0-9_.-])#i',
-                ],
-                'claude_user' => [
-                    'label'   => 'Claude-User',
-                    'pattern' => '#(?<![A-Za-z0-9_-])Claude-User(?:/\d+(?:\.\d+)*)?(?![A-Za-z0-9_.-])#i',
-                ],
-                'claude_searchbot' => [
-                    'label'   => 'Claude-SearchBot',
-                    'pattern' => '#(?<![A-Za-z0-9_-])Claude-SearchBot(?:/\d+(?:\.\d+)*)?(?![A-Za-z0-9_.-])#i',
-                ],
-            ],
-        ],
-
-        'Perplexity' => [
-            'doc'   => 'https://docs.perplexity.ai/guides/bots',
-            'items' => [
-                'perplexity_bot' => [
-                    'label'   => 'PerplexityBot',
-                    'pattern' => '#^(?=.*(?:^|[;\s])PerplexityBot/\d+(?:\.\d+)*(?:;|\s|$))(?=.*\+https://perplexity\.ai/perplexitybot(?:\s|$))[\s\S]*$#i',
-                ],
-                'perplexity_user' => [
-                    'label'   => 'Perplexity-User',
-                    'pattern' => '#^(?=.*(?:^|[;\s])Perplexity-User/\d+(?:\.\d+)*(?:;|\s|$))(?=.*\+https://perplexity\.ai/perplexity-user(?:\s|$))[\s\S]*$#i',
-                ],
-            ],
-        ],
-
-        'Meta' => [
-            'doc'   => 'https://developers.facebook.com/docs/sharing/webmasters/web-crawlers/',
-            'items' => [
-                'meta_externalagent' => [
-                    'label'   => 'Meta-ExternalAgent',
-                    'pattern' => '#(?<![A-Za-z0-9_-])meta-externalagent/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
-                ],
-                'meta_externalfetcher' => [
-                    'label'   => 'Meta-ExternalFetcher',
-                    'pattern' => '#(?<![A-Za-z0-9_-])meta-externalfetcher/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
-                ],
-                'meta_webindexer' => [
-                    'label'   => 'Meta-WebIndexer',
-                    'pattern' => '#(?<![A-Za-z0-9_-])meta-webindexer/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
-                ],
-            ],
-        ],
-
-        'Apple' => [
-            'doc'   => 'https://support.apple.com/en-us/119829',
-            'items' => [
-                'applebot' => [
-                    'label'   => 'Applebot',
-                    'pattern' => '#^(?=.*(?:^|[;\s(])Applebot/\d+(?:\.\d+)*(?:;|\s|\)|$))(?=.*\+https?://www\.apple\.com/go/applebot(?:\s|\)|$))[\s\S]*$#i',
-                ],
-
-                // Robots-only (does not crawl pages)
-                'applebot_extended' => [
-                    'label'   => 'Applebot-Extended (AI)',
-                    'pattern' => '#(?!.)#',
-                ],
-            ],
-        ],
-
-        'DuckDuckGo' => [
-            'doc'   => 'https://duckduckgo.com/duckduckgo-help-pages/results/duckduckbot',
-            'items' => [
-                'duckduckgo_search' => [
-                    'label'   => 'DuckDuckGo Search',
-                    'pattern' => '#^(?=.*(?:^|[;\s(])DuckDuckBot/\d+(?:\.\d+)*(?:;|\s|\)|$))(?=.*\+https?://duckduckgo\.com/duckduckbot\.html(?:\s|\)|$))[\s\S]*$#i',
-                ],
-                'duckduckgo_ai' => [
-                    'label'   => 'DuckAssistBot',
-                    'pattern' => '#^(?=.*(?:^|[;\s(])DuckAssistBot/\d+(?:\.\d+)*(?:;|\s|\)|$))(?=.*\+https?://duckduckgo\.com/duckassistbot\.html(?:\s|\)|$))[\s\S]*$#i',
-                ],
-            ],
-        ],
-
-        'Common Crawl' => [
-            'doc'   => 'https://commoncrawl.org/ccbot',
-            'items' => [
-                'commoncrawl_ccbot' => [
-                    'label'   => 'CCBot',
-                    'pattern' => '#^CCBot/\d+(?:\.\d+)*\s+\(https?://commoncrawl\.org/faq/?\)\s*$#i',
-                ],
-            ],
-        ],
-
-        'Test' => [
-            'doc'   => 'https://www.dizzysoft.com/dizzysoft-bot/',
-            'items' => [
-                'dizzysoft' => [
-                    'label'   => 'dizzysoft',
-                    'pattern' => '#dizzysoft/\d+(?:\.\d+)?#i',
-                ],
-            ],
-        ],
-    ];
-
-    private $dzcr_agents_effective_cache = null;
-
+    /**
+     * Stores the request-local crawler key-to-pattern cache.
+     *
+     * @since 1.0.0
+     * @var array<string,string>|null Cached crawler patterns.
+     */
     private $dzcr_agents_flat_cache      = null;
 
+    /**
+     * Identifies per-post last-seen metadata owned by the plugin.
+     *
+     * @since 1.0.0
+     * @var string Per-post metadata prefix.
+     */
     private $dzcr_meta_prefix     = '_dzcr_last_seen_';
 
-    private $dzcr_site_prefix     = '_dzcr_site_last_';
-
+    /**
+     * Identifies legacy per-URL timestamps retained for read compatibility.
+     *
+     * @since 1.0.0
+     * @var string Legacy per-URL option prefix.
+     */
     private $dzcr_url_prefix      = '_dzcr_url_last_';
 
-    private $dzcr_lastpost_prefix = '_dzcr_last_post_';
-
-    private $dzcr_recent_pages_prefix = '_dzcr_recent_pages_';
-
+    /**
+     * Sets the default maximum retained history rows for each crawler.
+     *
+     * @since 1.0.0
+     * @var int Maximum history rows per crawler.
+     */
     private $dzcr_recent_pages_limit = 50;
+
+    /**
+     * Sets the characters retained when a URL is too long to display as a link.
+     *
+     * @since 1.0.0
+     * @var int Maximum stored prefix length.
+     */
+    private $dzcr_stored_url_prefix_length = 100;
+
+    /**
+     * Sets the URL length at which only a non-linkable prefix is retained.
+     *
+     * @since 1.0.0
+     * @var int Non-linkable URL threshold.
+     */
+    private $dzcr_excessive_url_min_length = 115;
+
+    /**
+     * Sets the URL length at which URL-level storage is rejected entirely.
+     *
+     * @since 1.0.0
+     * @var int Rejected URL threshold.
+     */
+    private $dzcr_rejected_url_min_length = 1029;
+
+    /**
+     * Matched crawler request held until shutdown so its final response code is available.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string,mixed>|null Staged visit context.
+     */
+    private $dzcr_pending_visit = null;
+
+	/**
+	 * Most recent redirect destination observed through WordPress's redirect API.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @var string Captured redirect destination.
+	 */
+	private $dzcr_redirect_location = '';
+
+    /**
+     * Stores the WordPress screen hook for the main dashboard.
+     *
+     * @since 1.0.0
+     * @var string Main dashboard screen hook.
+     */
+    private $dzcr_admin_hook = '';
+
+	/**
+	 * Stores the WordPress screen hook for the hidden crawler-detail report.
+	 *
+	 * @since 1.0.0
+	 * @var string Crawler-detail screen hook.
+	 */
+	private $dzcr_detail_hook = '';
+
+	/**
+	 * Stores the WordPress screen hook for the redirect report.
+	 *
+	 * @since 1.0.0
+	 * @var string Redirect-report screen hook.
+	 */
+	private $dzcr_redirects_hook = '';
+
+	/**
+	 * Stores the WordPress screen hook for the successful-response report.
+	 *
+	 * @since 1.0.0
+	 * @var string Successful-response screen hook.
+	 */
+	private $dzcr_successes_hook = '';
+
+	/**
+	 * Stores the WordPress screen hook for the client-error report.
+	 *
+	 * @since 1.0.0
+	 * @var string Client-error screen hook.
+	 */
+	private $dzcr_statuses_hook = '';
+
+	/**
+	 * Provides normalized crawler definitions and user-agent matching.
+	 *
+	 * @since 1.0.0
+	 * @var DZCR_Agent_Registry Crawler registry service.
+	 */
+	private $dzcr_registry;
+
+	/**
+	 * Provides the plugin's versioned persistence boundary.
+	 *
+	 * @since 1.0.0
+	 * @var DZCR_Storage Persistence service.
+	 */
+	private $dzcr_storage;
+
+	/**
+	 * Evaluates crawler access against the selected robots.txt source.
+	 *
+	 * @since 1.0.0
+	 * @var DZCR_Robots_Evaluator Robots policy service.
+	 */
+	private $dzcr_robots_evaluator;
+
+	/**
+	 * Formats shared administrator-facing values and status badges.
+	 *
+	 * @since 1.0.0
+	 * @var DZCR_Admin_Presenter Administration presentation service.
+	 */
+	private $dzcr_admin_presenter;
+
+	/**
+	 * Caches the selected robots.txt source for the current request.
+	 *
+	 * @since 1.0.0
+	 * @var array{source:?string,body:?string}|null Selected robots.txt source.
+	 */
+	private $dzcr_robots_source_cache = null;
 
     /**
      * Wires the plugin into WordPress by registering its front-end tracking and admin hooks.
@@ -234,96 +329,88 @@ class dzcr_Crawler_Record {
      * The constructor attaches the methods that record crawler visits, expose reporting UI,
      * and add convenience links within the plugins screen and front-end admin bar.
      *
-     * @return void
+     * @since 1.0.0
      */
-    public function __construct() {
-        add_action( 'template_redirect', [ $this, 'maybe_record_last_seen' ] );
+	public function __construct() {
+		$this->dzcr_registry = new DZCR_Agent_Registry( DZCR_Agent_Definitions::groups() );
+		$this->dzcr_storage = new DZCR_Storage(
+			/**
+			 * Delegates stored-history validation to the controller's reporting rules.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param mixed $history Candidate current or legacy history.
+			 * @return array<int,array<string,mixed>> Normalized retained history.
+			 */
+			function ( $history ) {
+				return $this->normalize_history_for_storage( $history );
+			},
+			/**
+			 * Delegates stored-URL validation to the controller's length policy.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param mixed $url Candidate current or legacy URL.
+			 * @return string Sanitized, length-bounded URL.
+			 */
+			function ( $url ) {
+				return $this->sanitize_url_for_storage( (string) $url );
+			}
+		);
+		$this->dzcr_robots_evaluator = new DZCR_Robots_Evaluator();
+		$this->dzcr_admin_presenter = new DZCR_Admin_Presenter();
+        add_action( 'wp', [ $this, 'maybe_record_last_seen' ] );
         add_action( 'add_meta_boxes', [ $this, 'register_meta_box' ] );
         add_action( 'admin_bar_menu', [ $this, 'admin_bar_node' ], 100 );
         add_action( 'admin_menu', [ $this, 'register_admin_page' ] );
-        add_action( 'admin_menu', [ $this, 'register_agent_detail_page' ] );
+        add_action( 'admin_menu', [ $this, 'register_status_report_pages' ] );
+		add_action( 'admin_menu', [ $this, 'register_agent_detail_page' ] );
+		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
+        add_filter( 'wp_redirect', [ $this, 'capture_wp_redirect' ], PHP_INT_MAX, 2 );
         add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), [ $this, 'plugin_action_links' ] );
-        add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
     }
 
     /**
-     * Loads admin-side assets required by the plugin dashboard.
+     * Loads presentation assets only on this plugin's admin screens.
      *
-     * At present this method only enqueues Vimeo's player script, and only on the plugin's
-     * top-level admin page where the embedded tutorial video is rendered.
+     * @since 1.0.0
      *
-     * @return void
+     * @param string $hook_suffix Current WordPress admin screen hook suffix.
      */
-    public function enqueue_admin_assets() {
-        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
-        if ( ! $screen || $screen->id !== 'toplevel_page_' . DZCR_ADMIN_SLUG ) {
-            return; // only on the plugin admin page
+    public function enqueue_admin_assets( $hook_suffix ) {
+        $plugin_hooks = [ $this->dzcr_admin_hook, $this->dzcr_detail_hook, $this->dzcr_successes_hook, $this->dzcr_redirects_hook, $this->dzcr_statuses_hook ];
+        if ( ! in_array( $hook_suffix, $plugin_hooks, true ) ) {
+            return;
         }
-        wp_register_script(
-            'dzcr-vimeo',
-            'https://player.vimeo.com/api/player.js',
+
+        wp_enqueue_style(
+            'dzcr-admin',
+            plugins_url( 'assets/admin.css', __FILE__ ),
+            [],
+            DZCR_CRAWLER_RECORD_VERSION
+        );
+        wp_enqueue_script(
+            'dzcr-admin',
+            plugins_url( 'assets/admin.js', __FILE__ ),
             [],
             DZCR_CRAWLER_RECORD_VERSION,
             true
         );
-        wp_enqueue_script( 'dzcr-vimeo' );
     }
 
     /**
-     * Lazily resolves the complete agent‑group tree, applying the `dzcr_agent_groups`
-     * and `dzcr_agents_order` filters, and caches the result for the lifetime of the request.
+     * Returns cached, validated crawler groups.
      *
-     * The returned array maps group names to an array containing a `doc` URL and a list of
-     * individual bot definitions (`label` and `pattern`).  The data is filtered so that
-     * malformed entries (missing patterns or labels) are removed automatically.
+     * The registry applies the dzcr_agent_groups and dzcr_agents_order filters before
+     * caching the result for the request. Each group contains documentation metadata
+     * and validated crawler definitions; malformed entries are removed automatically.
+     *
+     * @since 1.0.0
      *
      * @return array<string,array<string,mixed>> The fully‑validated and ordered agent groups.
      */
-    private function get_agent_groups() {
-        if ( null !== $this->dzcr_agents_effective_cache ) {
-            return $this->dzcr_agents_effective_cache;
-        }
-        $groups = apply_filters( 'dzcr_agent_groups', $this->dzcr_default_agent_groups );
-
-        $order = apply_filters( 'dzcr_agents_order', array_keys( $groups ) );
-        $ordered = [];
-        foreach ( $order as $g ) {
-            if ( isset( $groups[ $g ] ) ) {
-                $ordered[ $g ] = $groups[ $g ];
-            }
-        }
-        foreach ( $groups as $g => $wrap ) {
-            if ( ! isset( $ordered[ $g ] ) ) {
-                $ordered[ $g ] = $wrap;
-            }
-        }
-
-        // validate
-        foreach ( $ordered as $g => &$wrap ) {
-            if ( ! isset( $wrap['items'] ) || ! is_array( $wrap['items'] ) ) {
-                unset( $ordered[ $g ] );
-                continue;
-            }
-            if ( isset( $wrap['doc'] ) && ! is_string( $wrap['doc'] ) ) {
-                unset( $wrap['doc'] );
-            }
-            foreach ( $wrap['items'] as $key => $def ) {
-                if ( empty( $def['pattern'] ) ) {
-                    unset( $wrap['items'][ $key ] );
-                    continue;
-                }
-                if ( empty( $def['label'] ) ) {
-                    $wrap['items'][ $key ]['label'] = $key;
-                }
-            }
-            if ( empty( $wrap['items'] ) ) {
-                unset( $ordered[ $g ] );
-            }
-        }
-        unset( $wrap );
-
-        $this->dzcr_agents_effective_cache = $ordered;
-        return $this->dzcr_agents_effective_cache;
+	private function get_agent_groups() {
+		return $this->dzcr_registry->groups();
     }
 
     /**
@@ -332,18 +419,18 @@ class dzcr_Crawler_Record {
      * The function iterates over the effective agent groups obtained via {@see get_agent_groups()}
      * and builds a key‑=>pattern list.  The result is cached for the current request.
      *
+     * @since 1.0.0
+     *
      * @return array<string,string> Bot key → regex pattern.
      */
     private function get_agents_flat() {
         if ( null !== $this->dzcr_agents_flat_cache ) {
             return $this->dzcr_agents_flat_cache;
         }
-        $flat = [];
-        foreach ( $this->get_agent_groups() as $wrap ) {
-            foreach ( $wrap['items'] as $key => $def ) {
-                $flat[ $key ] = (string) $def['pattern'];
-            }
-        }
+		$flat = [];
+		foreach ( $this->dzcr_registry->flat() as $key => $definition ) {
+			$flat[ $key ] = (string) $definition['pattern'];
+		}
         $this->dzcr_agents_flat_cache = $flat;
         return $this->dzcr_agents_flat_cache;
     }
@@ -353,6 +440,8 @@ class dzcr_Crawler_Record {
      *
      * If the key cannot be found, its raw value is returned as a fallback.  This helper is
      * used to keep UI code terse while still presenting friendly names to site editors.
+     *
+     * @since 1.0.0
      *
      * @param string $key The internal identifier for a bot (e.g. 'googlebot_desktop').
      * @return string The user‑friendly label.
@@ -369,11 +458,13 @@ class dzcr_Crawler_Record {
     /**
      * Generates the canonical, normalized permalink for the queried singular post.
      *
-     * The function guarantees the returned URL does **not** contain a query string,
+     * The function guarantees the returned URL does not contain a query string,
      * a fragment identifier, or an empty path.  The result is suitable for storage
      * in post meta and for robots‑txt matching.
      *
-     * @param int $post_id By reference, receives the resolved post ID or 0 if no singular.
+     * @since 1.0.0
+     *
+     * @param int $post_id Optional. Receives the resolved post ID by reference. Default 0.
      * @return string The sanitized absolute URL, or an empty string when no query can be resolved.
      */
     private function current_url_for_post( &$post_id = 0 ) {
@@ -391,7 +482,8 @@ class dzcr_Crawler_Record {
             return '';
         }
 
-        // Normalize: strip query string and fragment
+        // Rebuild the permalink from its origin and path so sensitive query and fragment
+        // data cannot cross the storage boundary.
         $parts = wp_parse_url( $url );
         if ( empty( $parts['host'] ) || empty( $parts['path'] ) ) {
             return '';
@@ -408,21 +500,23 @@ class dzcr_Crawler_Record {
      * such as archives, search results, and taxonomy pages are built from the current WordPress
      * request path. Query strings and fragments are excluded from the returned URL.
      *
+     * @since 1.0.0
+     *
      * @return string The sanitized absolute URL for the current request, or an empty string when unavailable.
      */
     private function current_url() {
-        // Admin screens should not resolve frontend URLs
+        // Admin requests have no meaningful public crawl URL.
         if ( is_admin() ) {
             return '';
         }
 
-        // Singular content: defer to existing logic
+        // Singular content uses its canonical permalink and resolved post identifier.
         if ( is_singular() ) {
             $post_id = 0;
             return $this->current_url_for_post( $post_id );
         }
 
-        // Archives, home, search, taxonomy, etc.
+        // Non-singular public views use WordPress's resolved request path.
         global $wp;
         if ( empty( $wp ) ) {
             return '';
@@ -430,7 +524,7 @@ class dzcr_Crawler_Record {
 
         $url = home_url( add_query_arg( [], $wp->request ) );
 
-        // Normalize
+        // Rebuild from origin and path to keep this fallback consistent with singular URLs.
         $parts = wp_parse_url( $url );
         if ( empty( $parts['host'] ) || empty( $parts['path'] ) ) {
             return '';
@@ -440,32 +534,255 @@ class dzcr_Crawler_Record {
         return $scheme . '://' . $parts['host'] . $parts['path'];
     }
 
+    /**
+     * Resolves the URL origin and path actually requested before a WordPress redirect.
+     *
+     * Query strings and fragments are intentionally omitted to remain consistent with
+     * the plugin's existing URL normalization and bounded history behavior.
+     *
+     * @since 1.0.0
+     *
+     * @return string Validated absolute request URL, or an empty string when unavailable.
+     */
+    private function current_requested_url() {
+        if ( is_admin() || ! isset( $_SERVER['REQUEST_URI'] ) || ! is_string( $_SERVER['REQUEST_URI'] ) || '' === $_SERVER['REQUEST_URI'] ) {
+            return '';
+        }
+
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated as a control-character-free absolute path below; generic text sanitization could alter URL bytes.
+        $request_uri = wp_unslash( $_SERVER['REQUEST_URI'] );
+        if ( ! is_string( $request_uri ) || preg_match( '/[\x00-\x1F\x7F]/', $request_uri ) ) {
+            return '';
+        }
+        $request     = wp_parse_url( $request_uri );
+        if ( empty( $request['path'] ) || ! is_string( $request['path'] ) || '/' !== substr( $request['path'], 0, 1 ) ) {
+            return '';
+        }
+
+        $scheme    = is_ssl() ? 'https' : 'http';
+        $authority = $this->validated_request_authority();
+        if ( '' === $authority ) {
+            return '';
+        }
+
+        return $scheme . '://' . $authority . $request['path'];
+    }
+
+	/**
+	 * Returns a validated request host and optional port, falling back to the site URL.
+	 *
+	 * The Host header is used only to describe the incoming request. It is never used
+	 * for redirects, filesystem access, or outbound requests.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string Validated host authority or an empty string.
+	 */
+	private function validated_request_authority(): string {
+		$home      = wp_parse_url( home_url( '/' ) );
+		$fallback  = $this->format_validated_authority(
+			isset( $home['host'] ) ? (string) $home['host'] : '',
+			isset( $home['port'] ) ? (int) $home['port'] : 0
+		);
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The raw authority is length/control-character checked, parsed, and normalized by format_validated_authority(); invalid input falls back to home_url().
+		$raw_host  = isset( $_SERVER['HTTP_HOST'] ) && is_string( $_SERVER['HTTP_HOST'] ) ? wp_unslash( $_SERVER['HTTP_HOST'] ) : '';
+		if ( ! is_string( $raw_host ) || '' === $raw_host || strlen( $raw_host ) > 261 || preg_match( '/[\x00-\x20\x7F]/', $raw_host ) ) {
+			return $fallback;
+		}
+
+		$parsed = wp_parse_url( 'http://' . $raw_host );
+		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) || isset( $parsed['user'] ) || isset( $parsed['pass'] ) || isset( $parsed['query'] ) || isset( $parsed['fragment'] ) || ( isset( $parsed['path'] ) && '' !== $parsed['path'] ) ) {
+			return $fallback;
+		}
+
+		$authority = $this->format_validated_authority(
+			(string) $parsed['host'],
+			isset( $parsed['port'] ) ? (int) $parsed['port'] : 0
+		);
+		if ( '' === $authority ) {
+			return $fallback;
+		}
+
+		$configured_authorities = array_filter(
+			array(
+				$fallback,
+				$this->configured_site_authority(),
+			)
+		);
+		$allowed                = $configured_authorities;
+		foreach ( $configured_authorities as $configured_authority ) {
+			$counterpart = $this->www_counterpart_authority( $configured_authority );
+			if ( '' !== $counterpart ) {
+				$allowed[] = $counterpart;
+			}
+		}
+		try {
+			/**
+			 * Filters validated host authorities that may be retained in crawler URLs.
+			 *
+			 * Values approve additional exact host aliases for retention, not automatic
+			 * linking in reports. They must be hostnames or IP addresses with an optional
+			 * port. Invalid entries are ignored. The configured home and site authorities
+			 * and their leading-www counterparts remain allowed.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param string[] $allowed Allowed authorities.
+			 */
+			$filtered_allowed = apply_filters( 'dzcr_allowed_request_authorities', $allowed );
+			if ( is_array( $filtered_allowed ) ) {
+				$allowed = array_merge( $allowed, $filtered_allowed );
+			}
+		} catch ( Throwable $error ) {
+			// Retain the configured-site allowlist if an extension fails.
+		}
+
+		$allowed = array_values( array_unique( array_filter( array_map( array( $this, 'normalize_request_authority' ), $allowed ) ) ) );
+		return in_array( $authority, $allowed, true ) ? $authority : $fallback;
+	}
+
+	/**
+	 * Returns the validated authority configured by site_url().
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string Normalized site host and optional port, or an empty string.
+	 */
+	private function configured_site_authority(): string {
+		$site = wp_parse_url( site_url( '/' ) );
+		return $this->format_validated_authority(
+			isset( $site['host'] ) ? (string) $site['host'] : '',
+			isset( $site['port'] ) ? (int) $site['port'] : 0
+		);
+	}
+
+	/**
+	 * Returns the leading-www counterpart of a configured hostname authority.
+	 *
+	 * Exactly one leading `www.` label is added or removed while preserving the
+	 * configured port. IP addresses do not have automatic hostname aliases.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $authority Validated configured hostname and optional port.
+	 * @return string Validated counterpart authority, or an empty string for IP
+	 *                addresses or invalid input.
+	 */
+	private function www_counterpart_authority( string $authority ): string {
+		$parsed = wp_parse_url( 'http://' . $authority );
+		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) ) {
+			return '';
+		}
+
+		$host = strtolower( trim( (string) $parsed['host'], '[]' ) );
+		if ( false !== filter_var( $host, FILTER_VALIDATE_IP ) ) {
+			return '';
+		}
+
+		$counterpart = 0 === strpos( $host, 'www.' ) ? substr( $host, 4 ) : 'www.' . $host;
+		return $this->format_validated_authority(
+			$counterpart,
+			isset( $parsed['port'] ) ? (int) $parsed['port'] : 0
+		);
+	}
+
+	/**
+	 * Normalizes one filtered host authority, rejecting paths and credentials.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $authority Hostname or IP address with an optional port.
+	 * @return string Normalized authority, or an empty string when invalid.
+	 */
+	private function normalize_request_authority( $authority ): string {
+		if ( ! is_string( $authority ) || '' === $authority || strlen( $authority ) > 261 || preg_match( '/[\x00-\x20\x7F]/', $authority ) ) {
+			return '';
+		}
+		$parsed = wp_parse_url( 'http://' . $authority );
+		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) || isset( $parsed['user'] ) || isset( $parsed['pass'] ) || isset( $parsed['query'] ) || isset( $parsed['fragment'] ) || ( isset( $parsed['path'] ) && '' !== $parsed['path'] ) ) {
+			return '';
+		}
+		return $this->format_validated_authority(
+			(string) $parsed['host'],
+			isset( $parsed['port'] ) ? (int) $parsed['port'] : 0
+		);
+	}
+
+	/**
+	 * Validates and formats a hostname or IP address plus optional port.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $host Candidate hostname or IP address.
+	 * @param int    $port Optional. TCP port. Default 0.
+	 * @return string Validated authority or an empty string.
+	 */
+	private function format_validated_authority( string $host, int $port = 0 ): string {
+		$host = strtolower( trim( $host, '[]' ) );
+		if ( '' === $host || strlen( $host ) > 253 || $port < 0 || $port > 65535 ) {
+			return '';
+		}
+
+		$is_ipv4 = false !== filter_var( $host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 );
+		$is_ipv6 = false !== filter_var( $host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 );
+		if ( ! $is_ipv4 && ! $is_ipv6 ) {
+			$labels = explode( '.', rtrim( $host, '.' ) );
+			foreach ( $labels as $label ) {
+				if ( '' === $label || strlen( $label ) > 63 || ! preg_match( '/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i', $label ) ) {
+					return '';
+				}
+			}
+			$host = implode( '.', $labels );
+		}
+
+		$authority = $is_ipv6 ? '[' . $host . ']' : $host;
+		return $authority . ( $port > 0 ? ':' . $port : '' );
+	}
+
+	/**
+	 * Observes destinations sent through wp_redirect() without modifying them.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $location Redirect destination.
+	 * @param int    $status   Redirect response status.
+	 * @return string Unmodified destination.
+	 */
+	public function capture_wp_redirect( $location, $status ) {
+		if ( is_string( $location ) && (int) $status >= 300 && (int) $status < 400 ) {
+			$this->dzcr_redirect_location = $location;
+		} else {
+			$this->dzcr_redirect_location = '';
+		}
+		return $location;
+	}
+
 
     /**
      * Core routine that records bot visit timestamps when the current request matches a known crawler.
      *
-     * The method is executed early in the front‑end rendering cycle (`template_redirect`).
-     * 1. It exits immediately for admin screens, REST requests, feeds, `HEAD` requests, or
+     * The method is executed after WordPress resolves the front-end query (`wp`).
+     * 1. It exits immediately for admin screens, REST requests, feeds, or
      *    when the `User‑Agent` header is missing or too long.
-     * 2. The UA string is matched against the compiled regex list.  Only the first matching
-     *    rule is considered.
-     * 3. A per‑post meta key and a global option are updated if the throttle window
-     *    (10 minutes by default) allows it.  The method also records the exact UA string
-     *    that triggered the update so editors can inspect it later.
+     * 2. The UA string is matched against the compiled regex list.
+     * 3. The matched request is staged and committed on shutdown, when its final
+     *    PHP-visible HTTP response code is available.
      *
-     * @param int $post_id Optional post ID when the query resolves to a single post.  Passed by value.
-     * @return void
-     * @throws RuntimeException If the PHP `set_transient` failures occur (unlikely, but reported).
+     * @since 1.0.0
      */
     public function maybe_record_last_seen() {
         if ( is_preview() || is_feed() ) return;
         if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) return;
         if ( is_admin() || wp_doing_ajax() || wp_doing_cron() ) return;
 
-        $method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET'; 
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized on the next line and accepted only when exactly GET or HEAD.
+        $raw_method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? wp_unslash( $_SERVER['REQUEST_METHOD'] ) : 'GET';
+        $method = strtoupper( sanitize_text_field( $raw_method ) );
         if ( 'GET' !== $method && 'HEAD' !== $method ) return;
 
-        $ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : ''; 
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Bounded and sanitized on the next line before matching or persistence.
+        $raw_ua = isset( $_SERVER['HTTP_USER_AGENT'] ) && is_string( $_SERVER['HTTP_USER_AGENT'] ) ? wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) : '';
+        $ua = sanitize_text_field( substr( $raw_ua, 0, 513 ) );
         if ( '' === $ua ) return;
         if ( strlen( $ua ) > 512 ) $ua = substr( $ua, 0, 512 );
 
@@ -473,102 +790,340 @@ class dzcr_Crawler_Record {
 
         $post_id     = 0;
         $post_url    = $this->current_url_for_post( $post_id );
-        $current_url = $post_url ? $post_url : $this->current_url();
+        $current_url = $this->current_requested_url();
+        if ( '' === $current_url ) {
+            $current_url = $post_url ? $post_url : $this->current_url();
+        }
 
         if ( '' === $current_url ) return;
 
-        $throttle = (int) apply_filters( 'dzcr_throttle_window', 10 * MINUTE_IN_SECONDS );
+		// Deliberately retain every matching definition; custom filters may overlap.
+		try {
+			$matched_keys = $this->dzcr_registry->matching_keys( $ua );
+		} catch ( Throwable $error ) {
+			// Tracking is nonessential; malformed extension callbacks must not affect delivery.
+			return;
+		}
 
-        foreach ( $this->get_agents_flat() as $key => $pattern ) {
-            if ( ! $this->ua_matches_safe( $ua, $pattern ) ) {
-                continue;
-            }
-
-            // Per post
-            if ( $post_id ) {
-                $meta_key  = $this->dzcr_meta_prefix . $key;
-                $transient = 'dzcr_seen_' . $key . '_' . $post_id;
-                if ( ! $throttle || ! get_transient( $transient ) ) {
-                    update_post_meta( $post_id, $meta_key, (string) $now );
-                    update_post_meta( $post_id, '_dzcr_lastua_' . $key, $ua ); // store last UA for this post+agent
-                    update_option( $this->dzcr_lastpost_prefix . $key, (int) $post_id, false );
-                    if ( $throttle ) {
-                        set_transient( $transient, 1, $throttle );
-                    }
-                }
-            }
-
-            if ( $current_url ) {
-                $this->append_recent_page_visit( $key, [
-                    'ts'  => (string) $now,
-                    'url' => $current_url,
-                ] );
-            }
-
-            // Site-wide latest real post/page
-            if ( $post_id && $post_url ) {
-                $latest_key = 'dzcr_latest_url_' . $key;
-                $prev       = get_option( $latest_key, [] );
-                $prev_ts    = isset( $prev['ts'] ) ? (float) $prev['ts'] : 0.0;
-
-                if ( $now > $prev_ts ) {
-                    update_option(
-                        $latest_key,
-                        [
-                            'ts'  => (string) $now,
-                            'url' => $post_url,
-                            'ua'  => $ua,
-                        ],
-                        false
-                    );
-                }
-            }
-
-            // Sitewide (latest)
-            $site_key = $this->dzcr_site_prefix . $key;
-            $prev     = (float) get_option( $site_key, 0 );
-            if ( $now > $prev ) {
-                update_option( $site_key, (string) $now, false );
-                update_option( '_dzcr_lastua_' . $key, $ua, false ); // store last UA sitewide for this agent
-            }
+        if ( empty( $matched_keys ) ) {
+            return;
         }
+
+        $this->dzcr_pending_visit = [
+            'keys'        => $matched_keys,
+            'ua'          => $ua,
+			'ts'          => $now,
+			'post_id'     => $post_id,
+			'current_url' => $current_url,
+            'is_404'      => is_404(),
+        ];
+
+        add_action( 'shutdown', [ $this, 'commit_pending_visit' ], 0 );
     }
 
     /**
-     * Safely tests whether a given User‑Agent string matches a pattern.
+     * Commits a staged crawler visit with the final response status observable by PHP.
      *
-     * Handles both plain strings (exact comparison) and regular‑expressions by inspecting
-     * the first character.  The function avoids the costly `preg_match` errors through
-     * the `@` error‑control operator and checks the regex error code.
+     * The response status can be changed by themes, plugins, or WordPress redirect logic
+     * after the `wp` action. Existing per-post throttling remains unchanged; recent-page
+     * history and site-wide last-seen data are updated for every matched request.
      *
-     * @param string $ua The User‑Agent string to test.
-     * @param string $pattern_or_exact Either a regex (enclosed in `#...#i`) or a literal string.
-     * @return bool True if the UA satisfies the pattern; otherwise false.
+     * @since 1.0.0
      */
-    private function ua_matches_safe( $ua, $pattern_or_exact ) {
-        if ( '' === $pattern_or_exact ) return false;
-
-        // Regex path
-        if ( '#' === $pattern_or_exact[0] ) {
-            $len = strlen( $pattern_or_exact );
-            if ( $len < 3 ) return false;
-            // require trailing '#i'
-            if ( ! preg_match( '/#i$/', $pattern_or_exact ) ) return false;
-
-            $ok = @preg_match( $pattern_or_exact, $ua );
-            if ( false === $ok ) return false;
-            if ( 1 === $ok ) return true;
-            if ( function_exists( 'preg_last_error' ) && PREG_NO_ERROR !== preg_last_error() ) return false;
-            return false;
+    public function commit_pending_visit() {
+        if ( empty( $this->dzcr_pending_visit ) || ! is_array( $this->dzcr_pending_visit ) ) {
+            return;
         }
 
-        // Exact literal
-        if ( strlen( $pattern_or_exact ) > 0 && strlen( $pattern_or_exact ) < 512 && false === strpos( $pattern_or_exact, '*' ) ) {
-            return hash_equals( $pattern_or_exact, $ua );
-        }
+        $visit                    = $this->dzcr_pending_visit;
+        $this->dzcr_pending_visit = null;
 
-        return false;
+        try {
+            $this->persist_pending_visit( $visit );
+        } catch ( Throwable $error ) {
+            // Tracking is nonessential and must never interrupt response shutdown.
+            if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+                // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+                @error_log( 'Crawler Record shutdown tracking failed: ' . get_class( $error ) );
+            }
+        }
     }
+
+	/**
+	 * Returns the final redirect metadata observable by PHP for one response.
+	 *
+	 * A Location header visible at shutdown takes precedence over a destination
+	 * previously observed through wp_redirect(). Query strings are deliberately
+	 * omitted from the resolved destination.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int    $status     Final response status.
+	 * @param string $source_url Validated absolute request URL.
+	 * @return array<string,mixed> Optional redirect fields for a stored visit.
+	 */
+	private function captured_redirect_data( int $status, string $source_url ): array {
+		if ( $status < 300 || $status >= 400 || 304 === $status ) {
+			return [];
+		}
+
+		$location = $this->dzcr_redirect_location;
+		if ( function_exists( 'headers_list' ) ) {
+			foreach ( headers_list() as $header ) {
+				if ( is_string( $header ) && preg_match( '/^Location\s*:\s*(.+)$/i', $header, $matches ) ) {
+					$location = trim( $matches[1] );
+				}
+			}
+		}
+		if ( '' === $location || preg_match( '/[\x00-\x1F\x7F]/', $location ) ) {
+			return [];
+		}
+
+		$absolute = WP_Http::make_absolute_url( $location, $source_url );
+		$parts    = wp_parse_url( $absolute );
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return [];
+		}
+
+		$scheme = strtolower( (string) $parts['scheme'] );
+		if ( 'http' !== $scheme && 'https' !== $scheme ) {
+			return [];
+		}
+		$authority = $this->format_validated_authority(
+			(string) $parts['host'],
+			isset( $parts['port'] ) ? (int) $parts['port'] : 0
+		);
+		if ( '' === $authority ) {
+			return [];
+		}
+
+		$path        = isset( $parts['path'] ) && '' !== $parts['path'] ? (string) $parts['path'] : '/';
+		$destination = $scheme . '://' . $authority . $path;
+		if ( $this->is_url_length_rejected( $destination ) ) {
+			return [ 'redirect_omitted' => true ];
+		}
+
+		$excessive = $this->is_url_length_excessive( $destination );
+		$stored     = $this->sanitize_url_for_storage( $destination );
+		if ( '' === $stored ) {
+			return [];
+		}
+
+		return [
+			'redirect_url'       => $stored,
+			'redirect_excessive' => $excessive,
+		];
+	}
+
+    /**
+     * Persists a staged visit. Called only inside the shutdown exception boundary.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string,mixed> $visit Staged crawler visit context.
+     */
+	private function persist_pending_visit( array $visit ) {
+
+        $status = http_response_code();
+        if ( ! is_int( $status ) || $status < 100 || $status > 599 ) {
+            $status = ! empty( $visit['is_404'] ) ? 404 : 200;
+        }
+
+		/**
+		 * Filters the final response status stored for a crawler visit.
+		 *
+		 * Values outside the HTTP range are ignored in favor of the response observed
+		 * by PHP. Exceptions likewise preserve the observed response status.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param int   $status Final PHP-visible HTTP response status.
+		 * @param array $visit  Staged visit context.
+		 */
+		$unfiltered_status = $status;
+        try {
+			$filtered_status = apply_filters( 'dzcr_captured_response_status', $status, $visit );
+			$status = is_scalar( $filtered_status ) && is_numeric( $filtered_status ) ? (int) $filtered_status : $unfiltered_status;
+		} catch ( Throwable $error ) {
+			// Preserve the original PHP-visible status if an extension fails.
+			$status = $unfiltered_status;
+		}
+		if ( $status < 100 || $status > 599 ) {
+			$status = $unfiltered_status;
+		}
+
+		$now         = (float) $visit['ts'];
+		add_option( 'dzcr_first_activity_at', (string) $now, '', false );
+        $ua          = (string) $visit['ua'];
+        $post_id     = (int) $visit['post_id'];
+		$current_url = (string) $visit['current_url'];
+		$current_url_excessive = $this->is_url_length_excessive( $current_url );
+		$stored_current_url = $this->sanitize_url_for_storage( $current_url );
+		$redirect_data = [];
+		try {
+			$redirect_data = $this->captured_redirect_data( $status, $current_url );
+		} catch ( Throwable $error ) {
+			// Redirect diagnostics are optional; never discard the underlying visit.
+			$redirect_data = [];
+		}
+		try {
+			/**
+			 * Filters the minimum interval between per-post metadata updates.
+			 *
+			 * Sitewide retained activity uses separate duplicate and burst controls.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param int $seconds Minimum number of seconds between updates.
+			 */
+			$filtered_throttle = apply_filters( 'dzcr_throttle_window', 10 * MINUTE_IN_SECONDS );
+			$throttle = is_scalar( $filtered_throttle ) && is_numeric( $filtered_throttle ) ? max( 0, (int) $filtered_throttle ) : 10 * MINUTE_IN_SECONDS;
+		} catch ( Throwable $error ) {
+			$throttle = 10 * MINUTE_IN_SECONDS;
+		}
+
+		foreach ( (array) $visit['keys'] as $key ) {
+			if ( ! isset( $this->get_agents_flat()[ $key ] ) ) {
+				continue;
+			}
+
+			$state = $this->dzcr_storage->get_state( $key );
+			if ( ! $this->should_persist_visit( $state, $stored_current_url, $status, $now ) ) {
+				continue;
+			}
+
+			// Keep page-level metadata, but use its timestamp instead of option-backed transients.
+			if ( $post_id ) {
+				$meta_key = $this->dzcr_meta_prefix . $key;
+				$previous_post_seen = (float) get_post_meta( $post_id, $meta_key, true );
+				if ( ! $throttle || $now - $previous_post_seen >= $throttle ) {
+					update_post_meta( $post_id, $meta_key, (string) $now );
+					update_post_meta( $post_id, '_dzcr_lastua_' . $key, $ua );
+					$state['last_post_id'] = $post_id;
+				}
+			}
+
+			if ( $stored_current_url ) {
+				$history_row = [
+					'ts'     => (string) $now,
+					'url'    => $stored_current_url,
+					'status' => $status,
+					'excessive' => $current_url_excessive,
+				];
+				$history_row = array_merge( $history_row, $redirect_data );
+				array_unshift( $state['history'], $history_row );
+				$state['history'] = array_slice( $state['history'], 0, $this->get_recent_pages_limit() );
+				$latest_row = [
+					'ts'        => (string) $now,
+					'url'       => $stored_current_url,
+					'ua'        => $ua,
+					'status'    => $status,
+					'excessive' => $current_url_excessive,
+					'post_id'   => $post_id,
+				];
+				$state['latest'] = array_merge( $latest_row, $redirect_data );
+			}
+
+			$state['last_seen'] = (string) $now;
+			$state['last_ua']   = $ua;
+			$date = wp_date( 'Y-m-d', (int) floor( $now ), wp_timezone() );
+			if ( ! isset( $state['daily'][ $date ] ) || ! is_array( $state['daily'][ $date ] ) ) {
+				$state['daily'][ $date ] = [ 'total' => 0, 'statuses' => [] ];
+			}
+			$status_key = $status >= 100 && $status <= 599 ? (string) $status : '0';
+			$state['daily'][ $date ]['total']++;
+			$state['daily'][ $date ]['statuses'][ $status_key ] = isset( $state['daily'][ $date ]['statuses'][ $status_key ] )
+				? (int) $state['daily'][ $date ]['statuses'][ $status_key ] + 1
+				: 1;
+			$this->dzcr_storage->save_state( $key, $state );
+		}
+    }
+
+	/**
+	 * Determines whether a matched visit should consume a database write.
+	 *
+	 * Rapid duplicates are suppressed only when crawler, normalized URL, and status
+	 * are identical. A generous per-crawler ceiling bounds pathological streams while
+	 * leaving distinct ordinary crawl activity intact.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<string,mixed> $state  Current normalized crawler state.
+	 * @param string              $url    Normalized stored URL, or empty when rejected.
+	 * @param int                 $status Final HTTP response code.
+	 * @param float               $now    Visit timestamp, including optional microseconds.
+	 * @return bool Whether downstream state and metadata writes should proceed.
+	 */
+	private function should_persist_visit( array $state, string $url, int $status, float $now ): bool {
+		try {
+			/**
+			 * Filters the interval used to suppress identical retained visits.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param int $seconds Duplicate-suppression interval in seconds.
+			 */
+			$filtered_duplicate_window = apply_filters( 'dzcr_duplicate_visit_window', 30 );
+			$duplicate_window = is_scalar( $filtered_duplicate_window ) && is_numeric( $filtered_duplicate_window )
+				? max( 0, min( 300, (int) $filtered_duplicate_window ) )
+				: 30;
+		} catch ( Throwable $error ) {
+			$duplicate_window = 30;
+		}
+		if ( '' === $url && $duplicate_window > 0 && isset( $state['last_seen'] ) && is_scalar( $state['last_seen'] ) && is_numeric( $state['last_seen'] ) ) {
+			$age = $now - (float) $state['last_seen'];
+			if ( $age >= 0 && $age < $duplicate_window ) {
+				return false;
+			}
+		}
+
+		try {
+			/**
+			 * Filters the rolling interval used by the emergency visit ceiling.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param int $seconds Burst-measurement interval in seconds.
+			 */
+			$filtered_burst_window = apply_filters( 'dzcr_visit_burst_window', MINUTE_IN_SECONDS );
+			$burst_window = is_scalar( $filtered_burst_window ) && is_numeric( $filtered_burst_window )
+				? max( 1, min( 10 * MINUTE_IN_SECONDS, (int) $filtered_burst_window ) )
+				: MINUTE_IN_SECONDS;
+			/**
+			 * Filters the maximum retained visits allowed inside the burst interval.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param int $visits Maximum visits retained during the interval.
+			 */
+			$filtered_burst_limit = apply_filters( 'dzcr_visit_burst_limit', 50 );
+			$burst_limit = is_scalar( $filtered_burst_limit ) && is_numeric( $filtered_burst_limit )
+				? max( 1, min( 500, (int) $filtered_burst_limit ) )
+				: 50;
+		} catch ( Throwable $error ) {
+			$burst_window = MINUTE_IN_SECONDS;
+			$burst_limit  = 50;
+		}
+
+		$recent_in_burst = 0;
+		foreach ( isset( $state['history'] ) && is_array( $state['history'] ) ? $state['history'] : array() as $row ) {
+			if ( ! is_array( $row ) || ! isset( $row['ts'] ) || ! is_scalar( $row['ts'] ) || ! is_numeric( $row['ts'] ) ) {
+				continue;
+			}
+			$age = $now - (float) $row['ts'];
+			if ( $age < 0 ) {
+				continue;
+			}
+			if ( $age < $burst_window ) {
+				$recent_in_burst++;
+			}
+			if ( $duplicate_window > 0 && $age < $duplicate_window && isset( $row['url'], $row['status'] ) && (string) $row['url'] === $url && (int) $row['status'] === $status ) {
+				return false;
+			}
+		}
+
+		return $recent_in_burst < $burst_limit;
+	}
 
     /**
      * Registers the “Crawler Record” meta‑box on the post editing screen.
@@ -577,8 +1132,13 @@ class dzcr_Crawler_Record {
      * for non‑technical users.  It is only visible to capable editors (users with
      * `edit_post` capability).
      *
+     *
+     * @since 1.0.0
      */
     public function register_meta_box() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
         add_meta_box(
             'dzcr_last_seen_box',
             __( 'Crawler Record', 'crawler-record' ),
@@ -596,27 +1156,17 @@ class dzcr_Crawler_Record {
      * robots‑txt allow/blocked status.  The UI includes a collapsible `details` element
      * that shows the exact User‑Agent string used for the most recent hit.
      *
+     * @since 1.0.0
+     *
      * @param WP_Post $post The post object currently being edited.
-     * @return void
      */
     public function render_meta_box( $post ) {
-        if ( ! current_user_can( 'edit_post', $post->ID ) ) {
+        if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_post', $post->ID ) ) {
             echo '<p>' . esc_html__( 'You do not have permission to view this data.', 'crawler-record' ) . '</p>';
             return;
         }
 
-        $discouraged = $this->is_site_discouraged();
-        if ( $discouraged ) {
-            $settings_url = admin_url( 'options-reading.php' );
-            echo '<div class="notice notice-error" style="margin:0 0 10px 0;">'
-               . '<p style="font-weight:700;">' . esc_html__( 'Warning: All user agents are currently blocked by WordPress settings.', 'crawler-record' ) . '</p>';
-            $msg = sprintf(
-                /* translators: %s: URL to the WordPress Reading settings page. */
-                __( 'The site is set to <strong>Discourage search engines from indexing this site</strong>. You can change this in <a href="%s">Settings > Reading</a>.', 'crawler-record' ),
-                esc_url( $settings_url )
-            );
-            echo '<p>' . wp_kses( $msg, [ 'strong' => [], 'a' => [ 'href' => [] ] ] ) . '</p></div>';
-        }
+		$this->render_discouraged_notice( true );
 
         $permalink = get_permalink( $post );
         $parts     = wp_parse_url( $permalink );
@@ -628,9 +1178,7 @@ class dzcr_Crawler_Record {
             $last_ua = (string) get_post_meta( $post->ID, '_dzcr_lastua_' . $key, true );
 
             $diag   = [ 'group' => '-', 'rule' => '-' ];
-            $status = $discouraged
-                ? $this->forced_block_status()
-                : $this->robots_status_for_agent_path( $key, $path, $diag );
+			$status = $this->robots_status_for_agent_path( $key, $path, $diag );
 
             $rows[] = [
                 'key'    => $key,
@@ -645,6 +1193,15 @@ class dzcr_Crawler_Record {
 
         usort(
             $rows,
+			/**
+			 * Sorts crawler rows from most recently seen to least recently seen.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param array $a First crawler row.
+			 * @param array $b Second crawler row.
+			 * @return int Sort comparison result.
+			 */
             function( $a, $b ) {
                 if ( $a['ts'] === $b['ts'] ) return 0;
                 return ( $a['ts'] > $b['ts'] ) ? -1 : 1;
@@ -652,19 +1209,29 @@ class dzcr_Crawler_Record {
         );
 
         echo '<div class="dzcr-last-seen">';
-        echo '<p style="margin-top:0;color:#555;">' . esc_html__( 'Last time selected crawlers viewed this content. Robots status checks this specific URL path against robots.txt (no fetch).', 'crawler-record' ) . '</p>';
-        echo '<table class="widefat striped" style="margin-top:8px;">';
+		echo '<p style="margin-top:0;color:#555;">' . esc_html__( 'Latest recorded request to this content matching each tracked crawler user-agent. robots.txt status evaluates this URL path without making an external request.', 'crawler-record' ) . '</p>';
+		$can_view_reports = current_user_can( 'manage_options' );
+		if ( $can_view_reports ) {
+			echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=' . DZCR_ADMIN_SLUG ) ) . '">' . esc_html__( 'View Crawler Record dashboard', 'crawler-record' ) . '</a></p>';
+		}
+		$this->render_recency_key();
+        echo '<table class="widefat striped dzcr-meta-table" style="margin-top:8px;">';
+		echo '<caption class="screen-reader-text">' . esc_html__( 'Crawler visits and robots.txt status for this content', 'crawler-record' ) . '</caption>';
         echo '<thead><tr>';
         echo '<th scope="col">' . esc_html__( 'Agent', 'crawler-record' ) . '</th>';
         echo '<th scope="col">' . esc_html__( 'Last Seen', 'crawler-record' ) . '</th>';
-        echo '<th scope="col">' . esc_html__( 'Robots', 'crawler-record' ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'robots.txt status', 'crawler-record' ) . '</th>';
         echo '</tr></thead><tbody>';
 
         foreach ( $rows as $row ) {
             $na = ! empty( $row['na'] );
 
-            // Agent cell (expandable UA string unless NA)
-            $ua_label   = '<strong>' . esc_html( $row['label'] ) . '</strong>';
+			// Robots-only controls have no observed user-agent string to disclose.
+			$agent_label = esc_html( $row['label'] );
+			if ( $can_view_reports ) {
+				$agent_label = '<a href="' . esc_url( $this->agent_detail_url( $row['key'] ) ) . '">' . $agent_label . '</a>';
+			}
+			$ua_label   = '<strong>' . $agent_label . '</strong>';
             $ua_details = $na ? '' : (
                 '<details style="margin-top:6px;"><summary>' . esc_html__( 'Last UA string', 'crawler-record' ) . '</summary>'
                 . ( $row['ua'] ? '<code style="display:block;white-space:normal;word-break:break-all;margin-top:4px;">' . esc_html( $row['ua'] ) . '</code>' : '<em>-</em>' )
@@ -672,9 +1239,9 @@ class dzcr_Crawler_Record {
             );
 
             echo '<tr>';
-            echo '<td style="white-space:nowrap;">' . wp_kses_post( $ua_label . $ua_details ) . '</td>';
-            echo $na ? '<td><em>N/A</em></td>' : '<td>' . wp_kses_post( $this->format_last_seen_cell( $row['ts'] ) ) . '</td>';
-            echo '<td>' . wp_kses_post( $this->render_status_badge_expandable( $row['status'], $row['diag'] ) ) . '</td>';
+            echo '<td data-label="' . esc_attr__( 'Agent', 'crawler-record' ) . '">' . wp_kses_post( $ua_label . $ua_details ) . '</td>';
+            echo $na ? '<td data-label="' . esc_attr__( 'Last Seen', 'crawler-record' ) . '"><em>N/A</em></td>' : '<td data-label="' . esc_attr__( 'Last Seen', 'crawler-record' ) . '"><span class="dzcr-recency-dot" style="font-size:17px;line-height:1;vertical-align:-1px;color:#646970;" aria-hidden="true">' . esc_html( $this->recency_icon( $row['ts'] ) ) . '</span>' . wp_kses_post( $this->format_last_seen_cell( $row['ts'] ) ) . '</td>';
+            echo '<td data-label="' . esc_attr__( 'robots.txt status', 'crawler-record' ) . '">' . wp_kses_post( $this->render_status_badge_expandable( $row['status'], $row['diag'] ) ) . '</td>';
             echo '</tr>';
         }
 
@@ -689,37 +1256,44 @@ class dzcr_Crawler_Record {
      * on whether the current page is singular or generic, the children list will display
      * per‑post or site‑wide last‑seen data for each crawler.
      *
+     * @since 1.0.0
+     *
      * @param WP_Admin_Bar $wp_admin_bar The admin bar instance.
-     * @return void
      */
     public function admin_bar_node( $wp_admin_bar ) {
-        // Only for logged-in users on the front-end.
-        if ( ! is_user_logged_in() || is_admin() ) {
+        // Limit the operational shortcut to administrators viewing public pages.
+        if ( ! current_user_can( 'manage_options' ) || is_admin() ) {
             return;
         }
 
         $admin_page_url = admin_url( 'admin.php?page=' . DZCR_ADMIN_SLUG );
 
-        // Parent link
+        // The parent node provides a stable route to the complete dashboard.
         $wp_admin_bar->add_node( [
             'id'    => 'dzcr_crawler_record',
             'title' => 'Crawler Record',
             'href'  => $admin_page_url,
         ] );
 
-        // Children (groups & agents) - unchanged from your current implementation.
-        $add_children = function( $parent_id, $context ) use ( $wp_admin_bar ) {
-            foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
-                $group_node_id = 'dzcr_crawler_group_' . sanitize_key( $group_label ) . '_' . $parent_id;
+		// Families retain registry order; recency indicators appear only on individual crawlers.
+		/**
+		 * Adds provider and crawler nodes for one reporting context.
+		 *
+		 * The callback shares the controller's normalized registry and presenter while
+		 * varying only the post, URL, or site-wide lookup used for each child node.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param string $parent_id Parent admin-bar node identifier.
+		 * @param array  $context   Lookup mode and optional post or URL value.
+		 */
+		$add_children = function( $parent_id, $context ) use ( $wp_admin_bar ) {
+			foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
+				$group_node_id = 'dzcr_crawler_group_' . sanitize_key( $group_label ) . '_' . $parent_id;
+				$agent_rows    = [];
 
-                $wp_admin_bar->add_node( [
-                    'id'     => $group_node_id,
-                    'title'  => esc_html( $group_label ),
-                    'parent' => $parent_id,
-                ] );
-
-                foreach ( $wrap['items'] as $key => $_def ) {
-                    if ( $this->is_robots_only_agent( $key ) ) {
+				foreach ( $wrap['items'] as $key => $_def ) {
+					if ( $this->is_robots_only_agent( $key ) ) {
                         continue;
                     }
 
@@ -727,26 +1301,44 @@ class dzcr_Crawler_Record {
 
                     if ( isset( $context['type'] ) && 'post' === $context['type'] ) {
                         $ts = get_post_meta( $context['post_id'], $this->dzcr_meta_prefix . $key, true );
-                    } elseif ( isset( $context['type'] ) && 'url' === $context['type'] ) {
+					} elseif ( isset( $context['type'] ) && 'url' === $context['type'] ) {
                         $hash = md5( $context['url'] );
-                        $ts   = (float) get_option( $this->dzcr_url_prefix . $key . '_' . $hash, 0 );
-                    } else {
-                        $ts = (float) get_option( $this->dzcr_site_prefix . $key, 0 );
+                        $legacy_ts = (float) get_option( $this->dzcr_url_prefix . $key . '_' . $hash, 0 );
+                        $history_ts = $this->recent_timestamp_for_agent_url( $key, $context['url'] );
+                        $ts = max( $legacy_ts, $history_ts );
+					} else {
+						$state = $this->dzcr_storage->get_state( $key );
+						$ts = (float) $state['last_seen'];
                     }
 
-                    $wp_admin_bar->add_node( [
-                        'id'     => 'dzcr_crawler_record_' . ( $context['type'] ?? 'site' ) . '_' . $key . '_' . $parent_id,
-                        'title'  => $this->format_admin_bar_line( $label, $ts, '' ),
-                        'parent' => $group_node_id,
-                    ] );
-                }
-            }
-        };
+					$agent_icon = '<span style="display:inline-block;min-width:1.1em;font-size:16px;line-height:1;vertical-align:-1px;color:#b4b9be;" aria-hidden="true">' . esc_html( $this->recency_icon( $ts ) ) . '</span>';
+					$agent_rows[] = [
+						'id'     => 'dzcr_crawler_record_' . ( $context['type'] ?? 'site' ) . '_' . $key . '_' . $parent_id,
+						'title'  => $agent_icon . ' ' . $this->format_admin_bar_line( $label, $ts, '' ),
+						'href'   => $this->agent_detail_url( $key ),
+						'parent' => $group_node_id,
+					];
+				}
+
+				$wp_admin_bar->add_node( [
+					'id'     => $group_node_id,
+					'title'  => esc_html( $group_label ),
+					'parent' => $parent_id,
+				] );
+
+				foreach ( $agent_rows as $agent_row ) {
+					$wp_admin_bar->add_node( $agent_row );
+				}
+			}
+		};
 
         if ( is_singular() ) {
             $add_children( 'dzcr_crawler_record', [ 'type' => 'post', 'post_id' => (int) get_queried_object_id() ] );
         } else {
-            $url = $this->current_url();
+            $url = $this->current_requested_url();
+            if ( '' === $url ) {
+                $url = $this->current_url();
+            }
             if ( $url ) {
                 $add_children( 'dzcr_crawler_record', [ 'type' => 'url', 'url' => $url ] );
             } else {
@@ -756,15 +1348,14 @@ class dzcr_Crawler_Record {
     }
 
     /**
-     * Registers the top‑level “Crawler Record” admin submenu page.
+     * Registers the top-level Crawler Record admin page.
      *
-     * The submenu is created under the **Settings** root so that it is consistently
-     * reachable regardless of the user role or the presence of other plugins.
+     * The page owns the top-level menu that also contains the response-status reports.
      *
-     * @return void
+     * @since 1.0.0
      */
     public function register_admin_page() {
-        add_menu_page(
+        $this->dzcr_admin_hook = add_menu_page(
             __( 'Crawler Record', 'crawler-record' ),
             __( 'Crawler Record', 'crawler-record' ),
             'manage_options',
@@ -775,16 +1366,56 @@ class dzcr_Crawler_Record {
         );
     }
 
+	/**
+	 * Registers retained 2xx, redirect, and 4xx status reports beneath Crawler Record.
+	 *
+	 * @since 1.0.0
+	 */
+	public function register_status_report_pages() {
+		add_submenu_page(
+			DZCR_ADMIN_SLUG,
+			__( 'Crawler Record', 'crawler-record' ),
+			__( 'Dashboard', 'crawler-record' ),
+			'manage_options',
+			DZCR_ADMIN_SLUG,
+			[ $this, 'render_admin_page' ]
+		);
+		$this->dzcr_successes_hook = add_submenu_page(
+			DZCR_ADMIN_SLUG,
+			__( 'Successful crawler visits (2xx)', 'crawler-record' ),
+			__( 'Successful visits (2xx)', 'crawler-record' ),
+			'manage_options',
+			DZCR_SUCCESSES_SLUG,
+			[ $this, 'render_successes_report_page' ]
+		);
+		$this->dzcr_redirects_hook = add_submenu_page(
+			DZCR_ADMIN_SLUG,
+			__( 'Redirected crawler visits (3xx)', 'crawler-record' ),
+			__( 'Redirected visits (3xx)', 'crawler-record' ),
+			'manage_options',
+			DZCR_REDIRECTS_SLUG,
+			[ $this, 'render_redirects_report_page' ]
+		);
+		$this->dzcr_statuses_hook = add_submenu_page(
+			DZCR_ADMIN_SLUG,
+			__( 'Crawler request errors (4xx)', 'crawler-record' ),
+			__( 'Request errors (4xx)', 'crawler-record' ),
+			'manage_options',
+			DZCR_STATUSES_SLUG,
+			[ $this, 'render_statuses_report_page' ]
+		);
+	}
+
     /**
      * Registers the hidden crawler detail page used to show recent page visits.
      *
      * The page does not appear in the WordPress admin navigation, but it can be opened
-     * directly by administrators through links rendered on the main plugin dashboard.
+     * directly by administrators through links rendered in the plugin interface.
      *
-     * @return void
+     * @since 1.0.0
      */
     public function register_agent_detail_page() {
-        add_submenu_page(
+        $this->dzcr_detail_hook = add_submenu_page(
             null,
             __( 'Crawler Recent Pages', 'crawler-record' ),
             __( 'Crawler Recent Pages', 'crawler-record' ),
@@ -798,94 +1429,84 @@ class dzcr_Crawler_Record {
      * Renders the public dashboard for all tracked agents.
      *
      * The page lists each bot’s last‑seen timestamp, the last URL it visited, and the
-     * result of a robots‑txt evaluation for the site’s home path.  A small embedded video
-     * tutorial is shown in the right‑hand column.
+     * result of a robots‑txt evaluation for the site’s home path.
      *
-     * @return void
+     * @since 1.0.0
      */
     public function render_admin_page() {
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'crawler-record' ) );
         }
-        if ( ! is_admin() ) {
-            return;
-        }
+		echo '<div class="wrap"><h1>' . esc_html__( 'Crawler Record', 'crawler-record' ) . '</h1>';
+		$this->render_discouraged_notice();
 
-        $discouraged = $this->is_site_discouraged();
+		try {
+			/**
+			 * Filters the site-relative path used for dashboard robots.txt status.
+			 *
+			 * The value must begin with a slash; invalid values fall back to the home path.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param string $path Site-relative path evaluated on the dashboard.
+			 */
+			$filtered_home_path = apply_filters( 'dzcr_admin_home_path', '/' );
+			$home_path = is_string( $filtered_home_path ) && '/' === substr( $filtered_home_path, 0, 1 ) ? $filtered_home_path : '/';
+		} catch ( Throwable $error ) {
+			$home_path = '/';
+		}
 
-        echo '<div class="wrap"><h1>' . esc_html__( 'Crawler Record', 'crawler-record' ) . '</h1>';
-
-        if ( $discouraged ) {
-            $settings_url = admin_url( 'options-reading.php' );
-            echo '<div class="notice notice-error" style="margin-top:10px;">'
-               . '<p style="font-weight:700;font-size:14px;">' . esc_html__( 'Important: All user agents are currently blocked by WordPress settings.', 'crawler-record' ) . '</p>';
-            $msg = sprintf(
-                /* translators: %s: URL to the WordPress Reading settings page. */
-                __( 'The site is set to <strong>Discourage search engines from indexing this site</strong>. You can change this in <a href="%s">Settings > Reading</a>.', 'crawler-record' ),
-                esc_url( $settings_url )
-            );
-            echo '<p>' . wp_kses( $msg, [ 'strong' => [], 'a' => [ 'href' => [] ] ] ) . '</p></div>';
-        }
-
-        $home_path = apply_filters( 'dzcr_admin_home_path', '/' );
-
-        echo '<style>
-        .dzcr-head{display:flex;gap:20px;align-items:flex-start;margin:10px 0 16px}
-        .dzcr-head-left{flex:1 1 auto;min-width:0}
-        .dzcr-head-right{flex:0 0 420px;max-width:45%}
-        @media (max-width:1100px){.dzcr-head{flex-direction:column}.dzcr-head-right{flex-basis:auto;max-width:100%}}
-        </style>';
-
-        echo '<div class="dzcr-head"><div class="dzcr-head-left">';
-
-        echo '<p style="margin-top:10px;">' . esc_html__( 'Shows each tracked user agent, the most recent time it accessed the site, and the last page it accessed. Robots status evaluates the configured home path against robots.txt. Click "Last UA string" to view the exact user-agent of the latest hit for that agent.', 'crawler-record' ) . '</p>';
-        echo '<p style="margin-top:10px;">' . esc_html__( 'PLEASE NOTE: this only shows information from the time you install the plugin going forward, but not historical data. Consequently it can take days or weeks to see data from each user agent in this report- depending upon the popularity of your website.', 'crawler-record' ) . '</p>';
+		echo '<p style="margin-top:10px;">' . esc_html__( 'See when known search-engine and AI crawlers visit your site, which pages they request, and how your site responds. Use this dashboard to understand recent crawler activity and spot redirects or missing pages that may need attention.', 'crawler-record' ) . '</p>';
+		echo '<p style="margin-top:10px;">' . esc_html__( 'Select an activity group below to filter the charts and crawler list.', 'crawler-record' ) . '</p>';
         echo '<p style="margin-top:10px;">' . sprintf(
         /* translators: %s: link to the plugin usage guide on the developer website. */
         esc_html__( 'Learn %s.', 'crawler-record' ),
-        '<a href="' . esc_url( 'https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/' ) . '" target="_blank"><strong>' . esc_html__( 'how to use this plugin', 'crawler-record' ) . '</strong></a>'
+        '<a href="' . esc_url( 'https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/' ) . '" target="_blank" rel="noopener noreferrer"><strong>' . esc_html__( 'how to use this plugin', 'crawler-record' ) . '</strong></a>'
     ) . '</p>';
 
-        echo '</div><div class="dzcr-head-right">
-          <div style="padding:56.25% 0 0 0;position:relative;">
-            <iframe src="https://player.vimeo.com/video/1122326175?badge=0&amp;autopause=0&amp;player_id=0&amp;app_id=58479"
-              frameborder="0"
-              allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share"
-              referrerpolicy="strict-origin-when-cross-origin"
-              style="position:absolute;top:0;left:0;width:100%;height:100%;"
-              title="Crawler Record 0.7.0 Tutorial"></iframe>
-          </div>
-        </div></div>';
+        $agent_groups    = $this->get_agent_groups();
+		$latest_by_agent = [];
+		foreach ( $agent_groups as $wrap ) {
+			foreach ( array_keys( $wrap['items'] ) as $key ) {
+				if ( ! $this->is_robots_only_agent( $key ) ) {
+					$latest_by_agent[ $key ] = $this->compute_agent_latest( $key );
+				}
+			}
+		}
 
-        echo '<table class="widefat striped">';
+		$this->render_recency_overview( $agent_groups, $latest_by_agent );
+		$this->render_recent_activity_dashboard( '', 'main', null, $latest_by_agent );
+
+        echo '<div class="dzcr-agents-table-wrap"><table class="widefat striped dzcr-agents-table">';
+		echo '<caption class="screen-reader-text">' . esc_html__( 'Crawler visits, latest response, and robots.txt status by crawler', 'crawler-record' ) . '</caption>';
+        echo '<colgroup><col class="dzcr-col-agent"><col class="dzcr-col-seen"><col class="dzcr-col-page"><col class="dzcr-col-http"><col class="dzcr-col-robots"><col class="dzcr-col-recent"></colgroup>';
         echo '<thead><tr>';
-        echo '<th scope="col" style="width:320px;text-align:right;">' . esc_html__( 'User Agent', 'crawler-record' ) . '</th>';
-        echo '<th scope="col" style="width:360px;">' . esc_html__( 'Last Seen', 'crawler-record' ) . '</th>';
+        echo '<th scope="col" style="text-align:right;">' . esc_html__( 'Crawler', 'crawler-record' ) . '</th>';
+        echo '<th scope="col">' . esc_html__( 'Last Seen', 'crawler-record' ) . '</th>';
         echo '<th scope="col">' . esc_html__( 'Last Page', 'crawler-record' ) . '</th>';
-        echo '<th scope="col" style="width:260px;">' . esc_html__( 'Robots', 'crawler-record' ) . '</th>';
-        echo '<th scope="col" style="width:160px;">' . esc_html__( 'Recent Pages', 'crawler-record' ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'HTTP Status', 'crawler-record' ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'robots.txt status', 'crawler-record' ) . '</th>';
+        echo '<th scope="col">' . esc_html__( 'Recent Pages', 'crawler-record' ) . '</th>';
         echo '</tr></thead><tbody>';
 
-        foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
+        foreach ( $agent_groups as $group_label => $wrap ) {
             $doc    = isset( $wrap['doc'] ) ? $wrap['doc'] : null;
             $header = $doc
                 ? '<a href="' . esc_url( $doc ) . '" target="_blank" rel="noopener noreferrer" style="color:#fff;text-decoration: underline;">' . esc_html( $group_label ) . '</a>'
                 : esc_html( $group_label );
 
-            echo '<tr><td colspan="5" style="background:#23282d;color:#fff;font-weight:600;">' . wp_kses_post( $header ) . '</td></tr>';
+            echo '<tr class="dzcr-agent-group" data-dzcr-family="' . esc_attr( $group_label ) . '"><td colspan="6" style="background:#23282d;color:#fff;font-weight:600;">' . wp_kses_post( $header ) . '</td></tr>';
 
             foreach ( $wrap['items'] as $key => $def ) {
-                $latest = $this->compute_agent_latest( $key ); // ['ts','type','post_id','url','ua']
+                $latest = isset( $latest_by_agent[ $key ] ) ? $latest_by_agent[ $key ] : [ 'ts' => 0, 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => '', 'url_excessive' => false, 'status' => 0 ];
                 $label  = isset( $def['label'] ) ? $def['label'] : $key;
 
                 $diag   = [ 'group' => '-', 'rule' => '-' ];
-                $status = $discouraged
-                    ? $this->forced_block_status()
-                    : $this->robots_status_for_agent_path( $key, $home_path, $diag );
+				$status = $this->robots_status_for_agent_path( $key, $home_path, $diag );
 
                 $show_last_fields_as_na = $this->is_robots_only_agent( $key );
 
-                // Agent cell (expandable UA string unless NA)
+				// Robots-only controls have no observed user-agent string to disclose.
                 $ua_label   = '<strong>' . esc_html( $label ) . '</strong>';
                 $ua_details = $show_last_fields_as_na ? '' : (
                     '<details style="margin-top:6px;"><summary>' . esc_html__( 'Last UA string', 'crawler-record' ) . '</summary>'
@@ -893,63 +1514,749 @@ class dzcr_Crawler_Record {
                     . '</details>'
                 );
 
-                echo '<tr>';
-                echo '<td style="text-align:right;">' . wp_kses_post( $ua_label . $ua_details ) . '</td>';
+                echo '<tr data-dzcr-family="' . esc_attr( $group_label ) . '"' . ( $show_last_fields_as_na ? '' : ' data-dzcr-recency="' . esc_attr( $this->recency_status( $latest['ts'] ) ) . '"' ) . '>';
+                echo '<td data-label="' . esc_attr__( 'Crawler', 'crawler-record' ) . '" style="text-align:right;">' . wp_kses_post( $ua_label . $ua_details ) . '</td>';
 
                 if ( $show_last_fields_as_na ) {
-                    echo '<td><em>N/A</em></td>';
-                    echo '<td><em>N/A</em></td>';
+                    echo '<td data-label="' . esc_attr__( 'Last Seen', 'crawler-record' ) . '"><em>N/A</em></td>';
+                    echo '<td data-label="' . esc_attr__( 'Last Page', 'crawler-record' ) . '"><em>N/A</em></td>';
                 } else {
-                    echo '<td>' . wp_kses_post( $this->format_last_seen_cell( $latest['ts'] ) ) . '</td>';
-                    echo '<td>' . wp_kses_post( $this->format_context_cell_url_only( $latest ) ) . '</td>';
+                    echo '<td data-label="' . esc_attr__( 'Last Seen', 'crawler-record' ) . '"><span class="dzcr-recency-dot" style="font-size:17px;line-height:1;vertical-align:-1px;color:#646970;" aria-hidden="true">' . esc_html( $this->recency_icon( $latest['ts'] ) ) . '</span>' . wp_kses_post( $this->format_last_seen_cell( $latest['ts'] ) ) . '</td>';
+                    echo '<td data-label="' . esc_attr__( 'Last Page', 'crawler-record' ) . '">' . wp_kses_post( $this->format_context_cell_url_only( $latest ) ) . '</td>';
                 }
 
-                echo '<td>' . wp_kses_post( $this->render_status_badge_expandable( $status, $diag ) ) . '</td>';
                 if ( $show_last_fields_as_na ) {
-                    echo '<td><em>N/A</em></td>';
+                    echo '<td data-label="' . esc_attr__( 'HTTP Status', 'crawler-record' ) . '"><em>N/A</em></td>';
                 } else {
-                    echo '<td><a href="' . esc_url( $this->agent_detail_url( $key ) ) . '">' . esc_html__( 'View Recent Pages', 'crawler-record' ) . '</a></td>';
+                    echo '<td data-label="' . esc_attr__( 'HTTP Status', 'crawler-record' ) . '">' . wp_kses_post( $this->format_http_status_badge( isset( $latest['status'] ) ? (int) $latest['status'] : 0 ) ) . '</td>';
+                }
+				echo '<td data-label="' . esc_attr__( 'robots.txt status', 'crawler-record' ) . '">' . wp_kses_post( $this->render_status_badge_expandable( $status, $diag ) ) . '</td>';
+                if ( $show_last_fields_as_na ) {
+                    echo '<td data-label="' . esc_attr__( 'Recent Pages', 'crawler-record' ) . '"><em>N/A</em></td>';
+                } else {
+                    echo '<td data-label="' . esc_attr__( 'Recent Pages', 'crawler-record' ) . '"><a href="' . esc_url( $this->agent_detail_url( $key ) ) . '">' . esc_html__( 'View Recent Pages', 'crawler-record' ) . '</a></td>';
                 }
                 echo '</tr>';
             }
         }
 
-        echo '</tbody></table>';
+		echo '</tbody></table></div>';
+		echo '<section class="dzcr-data-notes" aria-labelledby="dzcr-data-notes-title">';
+		echo '<h2 id="dzcr-data-notes-title">' . esc_html__( 'About this data', 'crawler-record' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Crawler Record begins collecting information when the plugin is activated, so earlier visits are not included. Some crawlers visit infrequently and may take days or weeks to appear. Crawler names are based on the identification supplied with each request and are not independently verified. Requests handled before WordPress loads may not be recorded.', 'crawler-record' ) . '</p>';
+		echo '</section>';
         echo '<p style="margin-top:12px; opacity:.7;">' . esc_html__( 'Plugin version', 'crawler-record' ) . ': <code>' . esc_html( DZCR_CRAWLER_RECORD_VERSION ) . '</code></p>';
         echo '</div>';
     }
 
     /**
-     * Builds the option name used to store a crawler's rolling recent-page history.
+     * Collects the retained recent visits across all crawler groups for dashboard reporting.
      *
-     * Each crawler gets its own option so the detail page can load a bounded, independent
-     * list of recent visits without scanning unrelated crawler data.
+     * @since 1.0.0
      *
-     * @param string $key The internal crawler identifier.
-     * @return string The option key that stores the crawler history.
+     * @param string $agent_key        Optional. Crawler key used to limit records. Default empty.
+     * @param bool   $include_redirect Optional. Include redirect metadata. Default false.
+     * @return array<int,array<string,mixed>> Retained activity rows for reporting.
      */
-    private function recent_pages_option_key( string $key ): string {
-        return $this->dzcr_recent_pages_prefix . $key;
+    private function get_recent_activity_records( string $agent_key = '', bool $include_redirect = false ): array {
+        $records = [];
+
+        foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
+            foreach ( $wrap['items'] as $key => $definition ) {
+                if ( $this->is_robots_only_agent( $key ) || ( '' !== $agent_key && $agent_key !== $key ) ) {
+                    continue;
+                }
+
+                foreach ( $this->get_recent_page_history( $key ) as $visit ) {
+                    $visit_ts = (float) $visit['ts'];
+                    $record = [
+                        'ts'     => $visit_ts,
+                        'url'    => (string) $visit['url'],
+                        'status' => (int) $visit['status'],
+                        'excessive' => ! empty( $visit['excessive'] ),
+						'linkable' => $this->is_local_crawl_url( (string) $visit['url'] ),
+                        'group'  => (string) $group_label,
+                        'agent'  => (string) $key,
+                        'label'  => isset( $definition['label'] ) ? (string) $definition['label'] : (string) $key,
+                        'day'    => wp_date( 'Y-m-d', (int) floor( $visit_ts ) ),
+                        'displayTime' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) floor( $visit_ts ) ),
+                    ];
+					if ( $include_redirect && ! empty( $visit['redirect_omitted'] ) ) {
+						$record['redirect_omitted'] = true;
+					} elseif ( $include_redirect && ! empty( $visit['redirect_url'] ) ) {
+						$record['redirect_url']       = (string) $visit['redirect_url'];
+						$record['redirect_excessive'] = ! empty( $visit['redirect_excessive'] );
+					}
+					$records[] = $record;
+                }
+            }
+        }
+
+        usort(
+            $records,
+			/**
+			 * Sorts retained activity rows in reverse chronological order.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param array $a First retained activity row.
+			 * @param array $b Second retained activity row.
+			 * @return int Sort comparison result.
+			 */
+            static function( $a, $b ) {
+                return $b['ts'] <=> $a['ts'];
+            }
+        );
+
+        return $records;
+    }
+
+	/**
+	 * Returns bounded daily aggregates decorated with crawler presentation metadata.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $agent_key Optional. Crawler key used to restrict results. Default empty.
+	 * @return array<int,array<string,mixed>> Rows consumed by the dashboard script.
+	 */
+	private function get_daily_activity_aggregates( string $agent_key = '' ): array {
+		$aggregates = [];
+		foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
+			foreach ( $wrap['items'] as $key => $definition ) {
+				if ( $this->is_robots_only_agent( $key ) || ( '' !== $agent_key && $agent_key !== $key ) ) {
+					continue;
+				}
+				$state = $this->dzcr_storage->get_state( $key );
+				foreach ( isset( $state['daily'] ) && is_array( $state['daily'] ) ? $state['daily'] : [] as $day => $bucket ) {
+					$aggregates[] = [
+						'day'      => (string) $day,
+						'total'    => isset( $bucket['total'] ) ? (int) $bucket['total'] : 0,
+						'statuses' => isset( $bucket['statuses'] ) && is_array( $bucket['statuses'] ) ? $bucket['statuses'] : [],
+						'group'    => (string) $group_label,
+						'agent'    => (string) $key,
+					];
+				}
+			}
+		}
+		return $aggregates;
+	}
+
+	/**
+	 * Returns the earliest known crawler activity timestamp for explanatory UI text.
+	 *
+	 * The cached option avoids rescanning every history once an earliest date is known.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return float Unix timestamp, or zero when the site has no recorded activity.
+	 */
+	private function first_activity_timestamp(): float {
+		$stored = get_option( 'dzcr_first_activity_at', 0 );
+		$earliest = is_scalar( $stored ) && is_numeric( $stored ) && (float) $stored > 0 ? (float) $stored : 0.0;
+		/**
+		 * Updates the running minimum when a candidate is a positive timestamp.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param mixed $value Candidate timestamp from current or legacy storage.
+		 */
+		$consider = static function( $value ) use ( &$earliest ) {
+			if ( is_scalar( $value ) && is_numeric( $value ) && (float) $value > 0 ) {
+				$timestamp = (float) $value;
+				$earliest = $earliest > 0 ? min( $earliest, $timestamp ) : $timestamp;
+			}
+		};
+
+		foreach ( $this->get_agent_groups() as $wrap ) {
+			foreach ( array_keys( $wrap['items'] ) as $key ) {
+				if ( $this->is_robots_only_agent( $key ) ) continue;
+				$state = $this->dzcr_storage->get_state( $key );
+				$consider( isset( $state['last_seen'] ) ? $state['last_seen'] : 0 );
+				$consider( isset( $state['latest']['ts'] ) ? $state['latest']['ts'] : 0 );
+				foreach ( isset( $state['history'] ) && is_array( $state['history'] ) ? $state['history'] : [] as $visit ) {
+					$consider( isset( $visit['ts'] ) ? $visit['ts'] : 0 );
+				}
+				foreach ( isset( $state['daily'] ) && is_array( $state['daily'] ) ? array_keys( $state['daily'] ) : [] as $day ) {
+					$date = DateTimeImmutable::createFromFormat( '!Y-m-d', (string) $day, wp_timezone() );
+					if ( $date ) $consider( $date->getTimestamp() );
+				}
+			}
+		}
+		if ( $earliest > 0 && (float) $stored !== $earliest ) {
+			update_option( 'dzcr_first_activity_at', (string) $earliest, false );
+		}
+		return $earliest;
+	}
+
+	/**
+	 * Renders the combined retained 3xx report.
+	 *
+	 * @since 1.0.0
+	 */
+	public function render_redirects_report_page() {
+		$this->render_status_report_page( 'redirects' );
+	}
+
+	/**
+	 * Renders the combined retained 2xx success report.
+	 *
+	 * @since 1.0.0
+	 */
+	public function render_successes_report_page() {
+		$this->render_status_report_page( 'successes' );
+	}
+
+	/**
+	 * Renders the combined retained 4xx status report.
+	 *
+	 * @since 1.0.0
+	 */
+	public function render_statuses_report_page() {
+		$this->render_status_report_page( 'statuses' );
+	}
+
+	/**
+	 * Determines whether a status belongs to one of the dedicated reports.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int    $status HTTP response status.
+	 * @param string $report Successes, redirects, or statuses.
+	 * @return bool Whether the status belongs in the report.
+	 */
+	private function status_matches_report( int $status, string $report ): bool {
+		if ( 'successes' === $report ) {
+			return $status >= 200 && $status < 300;
+		}
+		if ( 'redirects' === $report ) {
+			return $status >= 300 && $status < 400;
+		}
+		return 'statuses' === $report && $status >= 400 && $status < 500;
+	}
+
+	/**
+	 * Renders one paginated response-status report from retained crawler history.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $report Successes, redirects, or statuses.
+	 */
+	private function render_status_report_page( string $report ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'crawler-record' ) );
+		}
+
+		$report_data  = [
+			'successes' => [ __( 'Successful crawler visits (2xx)', 'crawler-record' ), DZCR_SUCCESSES_SLUG ],
+			'redirects' => [ __( 'Redirected crawler visits (3xx)', 'crawler-record' ), DZCR_REDIRECTS_SLUG ],
+			'statuses'  => [ __( 'Crawler request errors (4xx)', 'crawler-record' ), DZCR_STATUSES_SLUG ],
+		];
+		if ( ! isset( $report_data[ $report ] ) ) {
+			$report = 'statuses';
+		}
+		$is_redirects = 'redirects' === $report;
+		$is_successes = 'successes' === $report;
+		$is_statuses  = 'statuses' === $report;
+		$report_start = $this->first_activity_timestamp();
+		$report_oldest = ( new DateTimeImmutable( 'today', wp_timezone() ) )->modify( '-27 days' )->getTimestamp();
+		$report_initial = $report_start >= $report_oldest && $report_start < time() + DAY_IN_SECONDS;
+		$report_since = $report_initial ? wp_date( get_option( 'date_format' ), (int) $report_start, wp_timezone() ) : '';
+		[ $title, $slug ] = $report_data[ $report ];
+		$records = array_values(
+			array_filter(
+				$this->get_recent_activity_records( '', true ),
+				/**
+				 * Keeps only rows belonging to the selected status-report family.
+				 *
+				 * @since 1.0.0
+				 *
+				 * @param array $record Retained visit row.
+				 * @return bool Whether the row belongs to the selected report.
+				 */
+				function( $record ) use ( $report ) {
+					$status = isset( $record['status'] ) ? (int) $record['status'] : 0;
+					return $this->status_matches_report( $status, $report );
+				}
+			)
+		);
+
+		$per_page    = 50;
+		$total       = count( $records );
+		$total_pages = max( 1, (int) ceil( $total / $per_page ) );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only report pagination.
+		$paged       = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? absint( wp_unslash( $_GET['paged'] ) ) : 1;
+		$paged       = max( 1, min( $paged, $total_pages ) );
+		$rows        = array_slice( $records, ( $paged - 1 ) * $per_page, $per_page );
+
+		echo '<div class="wrap"><h1>' . esc_html( $title ) . '</h1>';
+		if ( $is_successes || $is_redirects || $is_statuses ) {
+			$intro_class = $is_redirects ? ' dzcr-report-intro-redirects' : ( $is_statuses ? ' dzcr-report-intro-errors' : '' );
+			$intro_label = $is_redirects
+				? __( 'About redirected crawler visits', 'crawler-record' )
+				: ( $is_statuses ? __( 'About crawler request errors', 'crawler-record' ) : __( 'About successful crawler visits', 'crawler-record' ) );
+			echo '<section class="dzcr-report-intro' . esc_attr( $intro_class ) . '" aria-label="' . esc_attr( $intro_label ) . '">';
+		}
+		if ( $is_successes ) {
+			echo '<p>' . esc_html__( 'These are requests that your site completed successfully. A 2xx response usually means the crawler was able to reach the requested page, post, or file as intended.', 'crawler-record' ) . '</p>';
+			echo '<p><strong>' . esc_html__( 'Why it matters:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Successful visits show that crawlers can access and read these pages on your site. This is normally a positive result and usually does not require any action.', 'crawler-record' ) . '</p>';
+			echo '<p><strong>' . esc_html__( 'What to do:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Review this report to confirm that crawlers are reaching the content you expect. If an important page is missing, check whether the crawler has visited recently and whether your robots.txt rules allow access.', 'crawler-record' ) . '</p>';
+		} elseif ( $is_redirects ) {
+			echo '<p>' . esc_html__( 'These requests were sent to a different URL instead of being served at the original address. A 3xx response tells the crawler that the requested page or file has moved or should be reached somewhere else.', 'crawler-record' ) . '</p>';
+			echo '<p><strong>' . esc_html__( 'Why it matters:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Redirects are often intentional, especially after a page moves or a URL changes. Outdated links, incorrect destinations, or chains of several redirects can make it harder for crawlers to reach the final page efficiently.', 'crawler-record' ) . '</p>';
+			echo '<p><strong>' . esc_html__( 'What to do:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Review the most frequently redirected URLs and, when available, their destinations. Confirm that each crawler is being sent to the page you expect. If a redirect is intentional and reaches the correct page, no action is needed. If it looks unexpected, use the requested URL and destination as a starting point for further investigation.', 'crawler-record' ) . '</p>';
+		} elseif ( $is_statuses ) {
+			echo '<p>' . esc_html__( 'These requests did not return the page or file the crawler requested. A 4xx response commonly means the URL was not found, access was denied, or the request could not be accepted.', 'crawler-record' ) . '</p>';
+			echo '<p><strong>' . esc_html__( 'Why it matters:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Crawlers cannot read content at a URL that returns a 4xx response. Some of these responses are expected—for example, when a crawler requests an invalid URL or content that was intentionally removed. They deserve attention when the requested page should be available or the same unsuccessful URL appears repeatedly.', 'crawler-record' ) . '</p>';
+			echo '<p><strong>' . esc_html__( 'What to do:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Review the most frequently requested URLs and the response shown for each one. If a page should still be available, open the URL to confirm the problem and then correct the URL or restore the page. If the page has permanently moved or been replaced, add a 301 redirect to the most relevant working page. If the page was intentionally removed or access was intentionally blocked, no action may be needed.', 'crawler-record' ) . '</p>';
+		}
+		if ( $is_successes || $is_redirects || $is_statuses ) {
+			echo '<p>' . esc_html__( 'Each row is a historical observation of one retained request. The same URL can appear in more than one report if the site returned different responses at different times.', 'crawler-record' ) . '</p>';
+			echo '</section>';
+		}
+		$this->render_recent_activity_dashboard( '', $report, $records );
+		if ( empty( $rows ) ) {
+			$empty_message = $is_successes
+				? __( 'No successful crawler visits have been recorded in the available data yet.', 'crawler-record' )
+				: ( $is_redirects
+					? __( 'No redirected crawler visits have been recorded in the available data yet.', 'crawler-record' )
+					: __( 'No unsuccessful crawler visits with a 4xx response have been recorded in the available data yet.', 'crawler-record' ) );
+			if ( $report_initial ) {
+				if ( $is_successes ) {
+					/* translators: %s: date of the first recorded crawler visit. */
+					$empty_message = sprintf( __( 'No successful crawler visits have been recorded since %s.', 'crawler-record' ), $report_since );
+				} elseif ( $is_redirects ) {
+					/* translators: %s: date of the first recorded crawler visit. */
+					$empty_message = sprintf( __( 'No redirected crawler visits have been recorded since %s.', 'crawler-record' ), $report_since );
+				} else {
+					/* translators: %s: date of the first recorded crawler visit. */
+					$empty_message = sprintf( __( 'No crawler visits with a 4xx response have been recorded since %s.', 'crawler-record' ), $report_since );
+				}
+			}
+			echo '<div class="notice notice-info"><p>' . esc_html( $empty_message ) . '</p></div>';
+		} else {
+			echo '<div class="dzcr-report-table-wrap"><table class="widefat striped dzcr-report-table">';
+			echo '<caption class="screen-reader-text">' . esc_html( $title ) . '</caption>';
+			$friendly_headings = $is_successes || $is_redirects || $is_statuses;
+			$crawler_heading  = $friendly_headings ? __( 'Crawler', 'crawler-record' ) : __( 'User-Agent', 'crawler-record' );
+			$time_heading     = $friendly_headings ? __( 'Visit time', 'crawler-record' ) : __( 'Timestamp', 'crawler-record' );
+			$url_heading      = $is_redirects ? __( 'Requested URL and destination', 'crawler-record' ) : ( $is_statuses ? __( 'Requested URL', 'crawler-record' ) : __( 'URL', 'crawler-record' ) );
+			$status_heading   = $friendly_headings ? __( 'Response', 'crawler-record' ) : __( 'HTTP Status', 'crawler-record' );
+			echo '<thead><tr><th scope="col">' . esc_html( $crawler_heading ) . '</th>';
+			echo '<th scope="col">' . esc_html( $time_heading ) . '</th>';
+			echo '<th scope="col">' . esc_html( $url_heading ) . '</th>';
+			echo '<th scope="col">' . esc_html( $status_heading ) . '</th></tr></thead><tbody>';
+
+			foreach ( $rows as $record ) {
+				$url_html = $is_redirects
+					? $this->format_visit_page( $record )
+					: $this->format_crawl_url( (string) $record['url'], ! empty( $record['excessive'] ) );
+				echo '<tr>';
+				echo '<td data-label="' . esc_attr( $crawler_heading ) . '"><strong><a href="' . esc_url( $this->agent_detail_url( (string) $record['agent'] ) ) . '">' . esc_html( $record['label'] ) . '</a></strong></td>';
+				echo '<td data-label="' . esc_attr( $time_heading ) . '">' . wp_kses_post( $this->format_last_seen_cell( (float) $record['ts'] ) ) . '</td>';
+				echo '<td data-label="' . esc_attr( $url_heading ) . '">' . wp_kses_post( $url_html ) . '</td>';
+				echo '<td data-label="' . esc_attr( $status_heading ) . '">' . wp_kses_post( $this->format_http_status_badge( (int) $record['status'] ) ) . '</td>';
+				echo '</tr>';
+			}
+			echo '</tbody></table></div>';
+		}
+
+		if ( $total_pages > 1 ) {
+			$base = add_query_arg(
+				[ 'page' => $slug, 'paged' => 999999999 ],
+				admin_url( 'admin.php' )
+			);
+			$links = paginate_links(
+				[
+					'base'      => str_replace( '999999999', '%#%', $base ),
+					'format'    => '',
+					'current'   => $paged,
+					'total'     => $total_pages,
+					'prev_text' => __( '&laquo; Previous', 'crawler-record' ),
+					'next_text' => __( 'Next &raquo;', 'crawler-record' ),
+					'type'      => 'list',
+				]
+			);
+			if ( is_string( $links ) ) {
+				echo '<nav class="dzcr-pagination" aria-label="' . esc_attr__( 'Report pagination', 'crawler-record' ) . '">' . wp_kses_post( $links ) . '</nav>';
+			}
+		}
+		if ( $is_successes ) {
+			echo '<section class="dzcr-data-notes" aria-labelledby="dzcr-success-data-notes-title">';
+			echo '<h2 id="dzcr-success-data-notes-title">' . esc_html__( 'About this data', 'crawler-record' ) . '</h2>';
+			echo '<p>' . esc_html__( 'Charts include successful visits recorded during the last 28 days. The URL summary and request table use up to 50 of the latest recorded visits for each crawler, so they may include older visits and may not represent every successful request.', 'crawler-record' ) . '</p>';
+			echo '</section>';
+		} elseif ( $is_redirects ) {
+			echo '<section class="dzcr-data-notes" aria-labelledby="dzcr-redirect-data-notes-title">';
+			echo '<h2 id="dzcr-redirect-data-notes-title">' . esc_html__( 'About this data', 'crawler-record' ) . '</h2>';
+			echo '<p>' . esc_html__( 'Charts include redirected visits recorded during the last 28 days. The URL summary and request table use up to 50 of the latest recorded visits for each crawler, so they may include older visits and may not represent every redirect. A redirect destination is shown only when WordPress makes it available to the plugin.', 'crawler-record' ) . '</p>';
+			echo '</section>';
+		} elseif ( $is_statuses ) {
+			echo '<section class="dzcr-data-notes" aria-labelledby="dzcr-error-data-notes-title">';
+			echo '<h2 id="dzcr-error-data-notes-title">' . esc_html__( 'About this data', 'crawler-record' ) . '</h2>';
+			echo '<p>' . esc_html__( 'Charts include 4xx responses recorded during the last 28 days. The URL summary and request table use up to 50 of the latest recorded visits for each crawler, so they may include older visits and may not represent every unsuccessful request. This report shows which URLs returned a 4xx response, but it cannot determine where a crawler discovered each URL.', 'crawler-record' ) . '</p>';
+			echo '</section>';
+		}
+		echo '</div>';
+	}
+
+    /**
+     * Renders a retained-activity dashboard and supplies its external script data.
+     *
+     * @since 1.0.0
+     *
+     * @param string     $agent_key        Optional. Crawler key for one dashboard. Default empty.
+     * @param string     $mode             Optional. Report mode. Default 'main'.
+     * @param array|null $records_override Optional. Pre-filtered report records. Default null.
+     * @param array|null $latest_by_agent  Optional. Latest crawler states. Default null.
+     */
+    private function render_recent_activity_dashboard( string $agent_key = '', string $mode = 'main', $records_override = null, $latest_by_agent = null ) {
+        if ( '' !== $agent_key && 'main' === $mode ) {
+            $mode = 'agent';
+        }
+        if ( ! in_array( $mode, [ 'main', 'agent', 'successes', 'redirects', 'statuses' ], true ) ) {
+            $mode = 'main';
+        }
+
+        $fixed_agent = 'agent' === $mode;
+        $records     = is_array( $records_override ) ? $records_override : $this->get_recent_activity_records( $agent_key );
+		$aggregates  = $this->get_daily_activity_aggregates( $agent_key );
+        $groups      = [];
+
+        foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
+            foreach ( array_keys( $wrap['items'] ) as $key ) {
+                if ( ! $this->is_robots_only_agent( $key ) ) {
+                    $groups[ $group_label ] = true;
+                }
+            }
+        }
+
+        $mix_counts = array_fill_keys( array_keys( $groups ), 0 );
+
+		$agent_states = [];
+		if ( 'main' === $mode && is_array( $latest_by_agent ) ) {
+			foreach ( $latest_by_agent as $key => $latest ) {
+				$timestamp = isset( $latest['ts'] ) ? (float) $latest['ts'] : 0.0;
+					$agent_states[ $key ] = [
+						'status' => $this->recency_status( $timestamp ),
+						'ts'     => $timestamp,
+						'bucket' => $this->staleness_bucket( $timestamp ),
+						'httpStatus' => isset( $latest['status'] ) ? (int) $latest['status'] : 0,
+					];
+			}
+		}
+
+        $timeline = [];
+        $timezone = wp_timezone();
+        $today    = new DateTimeImmutable( 'today', $timezone );
+		$first_activity = 'agent' === $mode ? 0.0 : $this->first_activity_timestamp();
+		$window_start   = $today->modify( '-27 days' );
+		$initial_window = $first_activity >= $window_start->getTimestamp() && $first_activity < $today->modify( '+1 day' )->getTimestamp();
+		$first_date     = $initial_window ? new DateTimeImmutable( wp_date( 'Y-m-d', (int) $first_activity, $timezone ), $timezone ) : $window_start;
+		$days_back      = $initial_window ? min( 27, (int) $first_date->diff( $today )->format( '%a' ) ) : 27;
+		for ( $offset = $days_back; $offset >= 0; $offset-- ) {
+            $date      = $today->modify( '-' . $offset . ' days' );
+            $timestamp = $date->getTimestamp();
+            $timeline[] = [
+                'key'       => $date->format( 'Y-m-d' ),
+                'label'     => wp_date( 'M j', $timestamp, $timezone ),
+                'fullLabel' => wp_date( get_option( 'date_format' ), $timestamp, $timezone ),
+            ];
+        }
+
+		$activity_title = $fixed_agent ? __( 'Crawler Activity — last 28 days', 'crawler-record' ) : __( 'Crawler Activity Overview', 'crawler-record' );
+		$timeline_title = __( 'Crawl Activity — last 28 days', 'crawler-record' );
+		$response_title = __( 'Response codes — last 28 days', 'crawler-record' );
+		$top_urls_title = __( 'Most frequent URLs in latest recorded visits', 'crawler-record' );
+		if ( $initial_window ) $timeline_title = __( 'Crawl activity since first recorded visit', 'crawler-record' );
+        if ( 'successes' === $mode ) {
+			$activity_title = __( 'Successful crawler visits', 'crawler-record' );
+			$timeline_title = __( 'Successful visits — last 28 days', 'crawler-record' );
+			$response_title = __( 'Successful response details', 'crawler-record' );
+			$top_urls_title = __( 'Most frequently reached URLs', 'crawler-record' );
+			if ( $initial_window ) $timeline_title = __( 'Successful visits since first recorded visit', 'crawler-record' );
+        } elseif ( 'redirects' === $mode ) {
+			$activity_title = __( 'Redirected crawler visits', 'crawler-record' );
+			$timeline_title = __( 'Redirected visits — last 28 days', 'crawler-record' );
+			$response_title = __( 'Redirect response details', 'crawler-record' );
+			$top_urls_title = __( 'Most frequently redirected URLs', 'crawler-record' );
+			if ( $initial_window ) $timeline_title = __( 'Redirected visits since first recorded visit', 'crawler-record' );
+		} elseif ( 'statuses' === $mode ) {
+			$activity_title = __( 'Unsuccessful crawler visits', 'crawler-record' );
+			$timeline_title = __( 'Unsuccessful visits — last 28 days', 'crawler-record' );
+			$response_title = __( 'Response details', 'crawler-record' );
+			$top_urls_title = __( 'Most frequently unavailable URLs', 'crawler-record' );
+			if ( $initial_window ) $timeline_title = __( 'Unsuccessful visits since first recorded visit', 'crawler-record' );
+		}
+
+		if ( 'main' === $mode ) {
+			$dashboard_explanation = '';
+		} elseif ( $fixed_agent ) {
+			$dashboard_explanation = __( 'Visit and response totals cover the last 28 days. URL statistics and the Recent Pages table use up to 50 latest recorded visits and may include older records. Responses served before WordPress runs are not recorded.', 'crawler-record' );
+		} elseif ( in_array( $mode, [ 'successes', 'redirects', 'statuses' ], true ) ) {
+			$dashboard_explanation = '';
+		} else {
+			$dashboard_explanation = __( 'Charts summarize matching responses from the last 28 days. The most-frequent URL list and request table are based on up to 50 latest recorded visits per crawler. Responses served before WordPress runs are not recorded.', 'crawler-record' );
+		}
+
+        $dashboard_config = [
+            'mode'     => $mode,
+            'records'  => $records,
+			'aggregates' => $aggregates,
+            'mix'      => $mix_counts,
+            'timeline' => $timeline,
+			'agentStates' => $agent_states,
+			'activityStart' => $first_activity,
+            'text'     => [
+                'none'          => __( 'No crawler visits match this filter.', 'crawler-record' ),
+				'noActivityYet' => __( 'No crawler activity has been recorded yet. This chart will begin with the first recorded visit.', 'crawler-record' ),
+                'notRecorded'   => __( 'Not recorded', 'crawler-record' ),
+				'excessive'     => __( 'Long address — shortened and not linked', 'crawler-record' ),
+				'unrecognizedHost' => __( 'Different site address — not linked', 'crawler-record' ),
+                'activityTitle' => $activity_title,
+                'timelineTitle' => $timeline_title,
+					'donutAria'     => __( 'Response-code distribution for crawler visits during the last 28 days', 'crawler-record' ),
+					'recentDonutAria' => __( 'Latest response-code distribution, with one response counted for each recently active crawler', 'crawler-record' ),
+					'staleDonutAria' => __( 'Latest response-code distribution, with one response counted for each crawler not seen recently', 'crawler-record' ),
+				'timelineAria'  => __( 'Crawler visits per day during the last 28 days', 'crawler-record' ),
+				'responses'     => __( 'responses', 'crawler-record' ),
+				'crawlers'      => __( 'crawlers', 'crawler-record' ),
+                'visit'         => __( 'crawler visit', 'crawler-record' ),
+				'visits'        => __( 'crawler visits', 'crawler-record' ),
+				/* translators: 1: selected crawler visit-status filter; 2: number of visible crawler rows. */
+				'filterStatus'  => __( '%1$s selected; %2$d crawler rows shown.', 'crawler-record' ),
+				'allAgents'     => __( 'All crawlers', 'crawler-record' ),
+					'scopeAll'      => __( 'Showing crawler visits and response codes from the last 28 days, plus the current age distribution of crawlers whose latest recorded visit is older than 28 days.', 'crawler-record' ),
+					'scopeGreen'    => __( 'Showing activity from the last 28 days for recently active crawlers. The response chart counts each crawler once using its latest recorded response.', 'crawler-record' ),
+					'scopeYellow'   => __( 'Showing crawlers that have not been recorded in more than 28 days. The charts group them by time since their latest visit and count each crawler once using its latest recorded response.', 'crawler-record' ),
+					'scopeRed'      => __( 'No visits from these crawlers have been recorded since tracking began. This can be normal, especially for crawlers that visit infrequently.', 'crawler-record' ),
+					'staleActivityTitle' => __( 'Crawlers not seen recently', 'crawler-record' ),
+					'recentActivityTitle' => __( 'Crawler Activity — last 28 days', 'crawler-record' ),
+					'neverActivityTitle' => __( 'Crawlers with no visits recorded yet', 'crawler-record' ),
+					'responseTitle' => $response_title,
+					'recentResponseTitle' => __( 'Latest response by recently active crawler', 'crawler-record' ),
+					'staleResponseTitle' => __( 'Latest response by crawler not seen recently', 'crawler-record' ),
+					'noStaleCrawlers' => __( 'All crawlers with recorded visits have been seen within the last 28 days.', 'crawler-record' ),
+				'stalenessTitle' => __( 'Crawlers not seen recently — time since latest visit', 'crawler-record' ),
+				'neverTitle'    => __( 'Crawl Activity', 'crawler-record' ),
+				'neverActivity' => __( 'No visits from these crawlers have been recorded since tracking began.', 'crawler-record' ),
+				'staleBuckets'  => [
+					'29_60'    => __( '29–60 days', 'crawler-record' ),
+					'61_90'    => __( '61–90 days', 'crawler-record' ),
+					'91_180'   => __( '91–180 days', 'crawler-record' ),
+					'181_365'  => __( '181–365 days', 'crawler-record' ),
+					'365_plus' => __( 'More than one year', 'crawler-record' ),
+				],
+            ],
+        ];
+        $dashboard_json = wp_json_encode(
+            $dashboard_config,
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        );
+        if ( false === $dashboard_json ) {
+			$dashboard_json = '{"mode":"main","records":[],"aggregates":[],"mix":{},"timeline":[],"agentStates":{},"text":{"none":"No data available.","notRecorded":"Not recorded","excessive":"Long address — shortened and not linked","activityTitle":"Crawler Activity Overview","recentActivityTitle":"Crawler Activity — last 28 days","neverActivityTitle":"Crawlers with no visits recorded yet","timelineTitle":"Crawl Activity — last 28 days","donutAria":"Response-code distribution for crawler visits during the last 28 days","recentDonutAria":"Latest response-code distribution, with one response counted for each recently active crawler","staleDonutAria":"Latest response-code distribution, with one response counted for each crawler not seen recently","timelineAria":"Crawler visits per day during the last 28 days","responses":"responses","crawlers":"crawlers","visit":"crawler visit","visits":"crawler visits","allAgents":"All crawlers","scopeAll":"Showing crawler visits and response codes from the last 28 days, plus the current age distribution of crawlers whose latest recorded visit is older than 28 days.","scopeGreen":"Showing activity from the last 28 days for recently active crawlers. The response chart counts each crawler once using its latest recorded response.","scopeYellow":"Showing crawlers that have not been recorded in more than 28 days. The charts group them by time since their latest visit and count each crawler once using its latest recorded response.","scopeRed":"No visits from these crawlers have been recorded since tracking began.","staleActivityTitle":"Crawlers not seen recently","responseTitle":"Response codes — last 28 days","recentResponseTitle":"Latest response by recently active crawler","staleResponseTitle":"Latest response by crawler not seen recently","noStaleCrawlers":"All crawlers with recorded visits have been seen within the last 28 days.","stalenessTitle":"Crawlers not seen recently — time since latest visit","neverTitle":"Crawl Activity","neverActivity":"No visits from these crawlers have been recorded since tracking began.","staleBuckets":{}}}';
+        }
+        wp_add_inline_script(
+            'dzcr-admin',
+            'window.dzcrDashboardConfig = ' . $dashboard_json . ';',
+            'before'
+        );
+
+        echo '<section id="dzcr-activity" class="dzcr-activity">';
+		echo '<p id="dzcr-filter-status" class="screen-reader-text" aria-live="polite"></p>';
+		if ( ! in_array( $mode, [ 'successes', 'redirects', 'statuses' ], true ) ) {
+			echo '<div class="dzcr-activity-heading"><div><h2 id="dzcr-activity-title">' . esc_html( $activity_title ) . '</h2>';
+			if ( '' !== $dashboard_explanation ) {
+				echo '<p>' . esc_html( $dashboard_explanation ) . '</p>';
+			}
+			echo '</div></div>';
+		}
+		if ( 'main' === $mode ) {
+			echo '<p id="dzcr-status-scope" class="dzcr-status-scope">' . esc_html__( 'Showing crawler visits and response codes from the last 28 days, plus the current age distribution of crawlers whose latest recorded visit is older than 28 days.', 'crawler-record' ) . '</p>';
+		}
+		if ( $initial_window ) {
+			$activity_start = sprintf(
+				/* translators: %s: date of the first recorded crawler visit. */
+				__( 'Showing activity since the first recorded crawler visit on %s.', 'crawler-record' ),
+				wp_date( get_option( 'date_format' ), (int) $first_activity, $timezone )
+			);
+			echo '<p class="dzcr-activity-start-note">' . esc_html( $activity_start ) . '</p>';
+		}
+
+		if ( in_array( $mode, [ 'main', 'agent' ], true ) ) {
+			if ( $initial_window ) {
+				/* translators: %s: date of the first recorded crawler visit. */
+				$activity_period = sprintf( __( 'Since %s', 'crawler-record' ), wp_date( get_option( 'date_format' ), (int) $first_activity, $timezone ) );
+			} else {
+				$activity_period = __( 'In the last 28 days', 'crawler-record' );
+			}
+	            $cards = [
+				'visits'    => [ __( 'Crawler visits', 'crawler-record' ), $activity_period ],
+				'urls'      => [ __( 'Unique URLs', 'crawler-record' ), __( 'In the latest recorded visits', 'crawler-record' ) ],
+				'successes' => [ __( 'Success (2xx)', 'crawler-record' ), $activity_period ],
+				'redirects' => [ __( 'Redirects (3xx)', 'crawler-record' ), $activity_period ],
+				'statuses'  => [ __( 'Request errors (4xx)', 'crawler-record' ), $activity_period ],
+            ];
+            echo '<div class="dzcr-cards">';
+            foreach ( $cards as $card_key => $card_text ) {
+				$card_label   = $card_text[0];
+				$card_context = $card_text[1];
+                $card_url = '';
+                if ( 'main' === $mode && 'successes' === $card_key ) {
+					$card_url = admin_url( 'admin.php?page=' . DZCR_SUCCESSES_SLUG );
+                } elseif ( 'main' === $mode && 'redirects' === $card_key ) {
+                    $card_url = admin_url( 'admin.php?page=' . DZCR_REDIRECTS_SLUG );
+				} elseif ( 'main' === $mode && 'statuses' === $card_key ) {
+					$card_url = admin_url( 'admin.php?page=' . DZCR_STATUSES_SLUG );
+				}
+				$card_class = ' dzcr-card-' . $card_key;
+				if ( $card_url ) {
+					echo '<a class="dzcr-card dzcr-card-link' . esc_attr( $card_class ) . '" href="' . esc_url( $card_url ) . '"><span class="dzcr-card-label">' . esc_html( $card_label ) . '</span><strong data-dzcr-card="' . esc_attr( $card_key ) . '">0</strong><small class="dzcr-card-context">' . esc_html( $card_context ) . '</small></a>';
+				} else {
+					echo '<div class="dzcr-card' . esc_attr( $card_class ) . '"><span class="dzcr-card-label">' . esc_html( $card_label ) . '</span><strong data-dzcr-card="' . esc_attr( $card_key ) . '">0</strong><small class="dzcr-card-context">' . esc_html( $card_context ) . '</small></div>';
+                }
+            }
+            echo '</div>';
+        }
+
+        echo '<div class="dzcr-dashboard-grid' . ( $fixed_agent ? ' dzcr-dashboard-grid-two' : '' ) . '">';
+        if ( ! $fixed_agent ) {
+			echo '<div id="dzcr-crawler-panel" class="dzcr-panel"><h3>' . esc_html__( 'Crawler mix — last 28 days', 'crawler-record' ) . '</h3><div id="dzcr-crawler-chart" class="dzcr-bars"></div></div>';
+        }
+		echo '<div id="dzcr-timeline-panel" class="dzcr-panel"><h3 id="dzcr-timeline-title">' . esc_html( $timeline_title ) . '</h3><div id="dzcr-timeline-chart" class="dzcr-line-chart"></div></div>';
+		if ( 'main' === $mode ) {
+			echo '<div id="dzcr-staleness-panel" class="dzcr-panel"><h3>' . esc_html__( 'Crawlers not seen recently — time since latest visit', 'crawler-record' ) . '</h3><div id="dzcr-staleness-chart" class="dzcr-bars"></div></div>';
+		}
+		echo '<div id="dzcr-response-panel" class="dzcr-panel"><h3 id="dzcr-response-title">' . esc_html( $response_title ) . '</h3><div id="dzcr-status-chart" class="dzcr-donut-chart"></div></div>';
+		echo '</div>';
+
+        echo '<div class="dzcr-dashboard-single">';
+        echo '<div class="dzcr-panel"><h3>' . esc_html( $top_urls_title ) . '</h3><div class="dzcr-table-scroll"><table class="widefat striped dzcr-top-urls-table"><caption class="screen-reader-text">' . esc_html( $top_urls_title ) . '</caption><thead><tr><th scope="col">' . esc_html__( 'URL', 'crawler-record' ) . '</th><th scope="col">' . esc_html__( 'Visits', 'crawler-record' ) . '</th></tr></thead><tbody id="dzcr-top-urls"></tbody></table></div></div>';
+        echo '</div></section>';
+    }
+
+    /**
+     * Finds the newest retained visit by one crawler to an exact non-singular URL.
+     *
+     * The front-end admin bar uses this bounded lookup for WordPress-rendered 404s,
+     * archives, XML routes, and other requests that have no associated post ID.
+     * Excessive-length URLs are not matched because their stored value is only a
+     * prefix and therefore cannot establish an exact URL identity.
+     *
+     * @since 1.0.0
+     *
+     * @param string $key Crawler key.
+     * @param string $url Current normalized request URL.
+     * @return float Newest retained timestamp, or zero when no exact match exists.
+     */
+    private function recent_timestamp_for_agent_url( string $key, string $url ): float {
+        if ( $this->is_url_length_excessive( $url ) || $this->is_url_length_rejected( $url ) ) {
+            return 0.0;
+        }
+
+        $url = $this->sanitize_url_for_storage( $url );
+        if ( '' === $url ) {
+            return 0.0;
+        }
+
+        $newest = 0.0;
+        foreach ( $this->get_recent_page_history( $key ) as $visit ) {
+            if ( ! empty( $visit['excessive'] ) || $url !== (string) $visit['url'] ) {
+                continue;
+            }
+            $newest = max( $newest, (float) $visit['ts'] );
+        }
+
+        return $newest;
+    }
+
+    /**
+     * Validates and bounds a URL before it is persisted by the plugin.
+     *
+     * Over-length URLs are truncated for bounded storage and separately marked by callers
+     * so the admin UI never presents a partial URL as a valid destination.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url Candidate absolute URL.
+     * @return string Sanitized, length-bounded URL, or an empty string when invalid.
+     */
+    private function sanitize_url_for_storage( string $url ): string {
+        $url = esc_url_raw( $url );
+        if ( '' === $url ) {
+            return '';
+        }
+
+        if ( $this->is_url_length_rejected( $url ) ) {
+            return '';
+        }
+
+        if ( $this->is_url_length_excessive( $url ) ) {
+            return function_exists( 'mb_substr' )
+                ? (string) mb_substr( $url, 0, $this->dzcr_stored_url_prefix_length, 'UTF-8' )
+                : substr( $url, 0, $this->dzcr_stored_url_prefix_length );
+        }
+
+        return $url;
+    }
+
+    /**
+     * Determines whether a URL exceeds the storage/display threshold.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url URL to measure.
+     * @return bool True when the URL is longer than the configured maximum.
+     */
+    private function is_url_length_excessive( string $url ): bool {
+        $length = function_exists( 'mb_strlen' ) ? mb_strlen( $url, 'UTF-8' ) : strlen( $url );
+        return false === $length || $length >= $this->dzcr_excessive_url_min_length;
+    }
+
+    /**
+     * Determines whether a URL is too long to retain in URL-level reports.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url URL to measure.
+     * @return bool True when the URL must be rejected from URL-level storage.
+     */
+    private function is_url_length_rejected( string $url ): bool {
+        $length = function_exists( 'mb_strlen' ) ? mb_strlen( $url, 'UTF-8' ) : strlen( $url );
+        return false === $length || $length >= $this->dzcr_rejected_url_min_length;
     }
 
     /**
      * Returns the sanitized rolling recent-page history for a crawler.
      *
      * Invalid or malformed history rows are ignored automatically so the detail page only
-     * receives timestamp and URL pairs that are safe to render.
+     * receives timestamp, URL, and optional response status values that are safe to render.
+     *
+     * @since 1.0.0
      *
      * @param string $key The internal crawler identifier.
-     * @return array<int,array{ts:string,url:string}> The crawler's recent visit records.
+     * @return array<int,array<string,mixed>> The crawler's recent visit records.
      */
-    private function get_recent_page_history( string $key ): array {
-        if ( ! isset( $this->get_agents_flat()[ $key ] ) ) {
-            return [];
-        }
+	private function get_recent_page_history( string $key ): array {
+		if ( ! isset( $this->get_agents_flat()[ $key ] ) ) {
+			return [];
+		}
 
-        $history = get_option( $this->recent_pages_option_key( $key ), [] );
-        if ( ! is_array( $history ) ) {
-            return [];
-        }
+		$state = $this->dzcr_storage->get_state( $key );
+		return isset( $state['history'] ) ? $state['history'] : [];
+	}
+
+	/**
+	 * Normalizes current or legacy history without performing storage reads.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $history Candidate history.
+	 * @return array<int,array<string,mixed>> Normalized, reverse-chronological history.
+	 */
+	private function normalize_history_for_storage( $history ): array {
+		if ( ! is_array( $history ) ) {
+			return [];
+		}
 
         $clean = [];
         foreach ( $history as $row ) {
@@ -957,72 +2264,69 @@ class dzcr_Crawler_Record {
                 continue;
             }
 
-            $ts  = is_scalar( $row['ts'] ) ? (string) $row['ts'] : '';
-            $url = is_scalar( $row['url'] ) ? esc_url_raw( (string) $row['url'] ) : '';
+			$ts      = is_scalar( $row['ts'] ) && is_numeric( $row['ts'] ) ? (string) $row['ts'] : '';
+            $raw_url = is_scalar( $row['url'] ) ? (string) $row['url'] : '';
+            $excessive = ! empty( $row['excessive'] ) || $this->is_url_length_excessive( $raw_url );
+            $url     = $this->sanitize_url_for_storage( $raw_url );
             if ( '' === $ts || '' === $url ) {
                 continue;
             }
 
-            $clean[] = [
-                'ts'  => $ts,
-                'url' => $url,
+            $status = isset( $row['status'] ) && is_scalar( $row['status'] ) ? (int) $row['status'] : 0;
+            if ( $status < 100 || $status > 599 ) {
+                $status = 0;
+            }
+
+            $clean_row = [
+                'ts'     => $ts,
+                'url'    => $url,
+                'status' => $status,
+                'excessive' => $excessive,
             ];
+
+			if ( $status >= 300 && $status < 400 && 304 !== $status ) {
+				$raw_redirect = isset( $row['redirect_url'] ) && is_scalar( $row['redirect_url'] ) ? (string) $row['redirect_url'] : '';
+				if ( ! empty( $row['redirect_omitted'] ) || ( '' !== $raw_redirect && $this->is_url_length_rejected( $raw_redirect ) ) ) {
+					$clean_row['redirect_omitted'] = true;
+				} elseif ( '' !== $raw_redirect ) {
+					$redirect_url = $this->sanitize_url_for_storage( $raw_redirect );
+					if ( '' !== $redirect_url ) {
+						$clean_row['redirect_url']       = $redirect_url;
+						$clean_row['redirect_excessive'] = ! empty( $row['redirect_excessive'] ) || $this->is_url_length_excessive( $raw_redirect );
+					}
+				}
+			}
+
+			$clean[] = $clean_row;
         }
 
-        return array_slice( $clean, 0, (int) $this->dzcr_recent_pages_limit );
-    }
+		return array_slice( $clean, 0, $this->get_recent_pages_limit() );
+	}
 
     /**
-     * Persists a crawler's bounded recent-page history back to WordPress options.
+     * Returns the bounded recent-history limit, filterable for developer customization.
      *
-     * The method trims the history to the configured limit so storage remains predictable
-     * even on busier sites where the same crawler is seen frequently.
+     * @since 1.0.0
      *
-     * @param string $key The internal crawler identifier.
-     * @param array<int,array{ts:string,url:string}> $history The history to store.
-     * @return void
+     * @return int Number of visits retained per crawler.
      */
-    private function write_recent_page_history( string $key, array $history ) {
-        if ( ! isset( $this->get_agents_flat()[ $key ] ) ) {
-            return;
-        }
-
-        update_option(
-            $this->recent_pages_option_key( $key ),
-            array_slice( $history, 0, (int) $this->dzcr_recent_pages_limit ),
-            false
-        );
-    }
-
-    /**
-     * Adds a newly observed page visit to the beginning of a crawler's rolling history.
-     *
-     * Newest visits are stored first so the detail page can render the data directly
-     * without sorting or additional processing.
-     *
-     * @param string $key The internal crawler identifier.
-     * @param array{ts:string,url:string} $visit The observed page visit.
-     * @return void
-     */
-    private function append_recent_page_visit( string $key, array $visit ) {
-        if ( ! isset( $this->get_agents_flat()[ $key ] ) ) {
-            return;
-        }
-
-        if ( empty( $visit['ts'] ) || empty( $visit['url'] ) ) {
-            return;
-        }
-
-        $history = $this->get_recent_page_history( $key );
-        array_unshift(
-            $history,
-            [
-                'ts'  => (string) $visit['ts'],
-                'url' => esc_url_raw( (string) $visit['url'] ),
-            ]
-        );
-
-        $this->write_recent_page_history( $key, $history );
+    private function get_recent_pages_limit(): int {
+		try {
+			/**
+			 * Filters the maximum detailed history rows retained for each crawler.
+			 *
+			 * The normalized value is constrained to the inclusive range 1 through 500.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param int $limit Default maximum number of retained rows.
+			 */
+			$value = apply_filters( 'dzcr_recent_pages_limit', $this->dzcr_recent_pages_limit );
+		} catch ( Throwable $error ) {
+			$value = $this->dzcr_recent_pages_limit;
+		}
+		$value = is_scalar( $value ) && is_numeric( $value ) ? (int) $value : $this->dzcr_recent_pages_limit;
+        return max( 1, min( 500, $value ) );
     }
 
     /**
@@ -1030,6 +2334,8 @@ class dzcr_Crawler_Record {
      *
      * The link is used from the main crawler table so administrators can drill into
      * recent-page history without exposing a separate menu item.
+     *
+     * @since 1.0.0
      *
      * @param string $key The internal crawler identifier.
      * @return string The admin URL for the crawler detail page.
@@ -1054,14 +2360,14 @@ class dzcr_Crawler_Record {
      * recent page visits, and falls back to an empty state with robots diagnostics when no
      * visits have been recorded yet.
      *
-     * @return void
+     * @since 1.0.0
      */
     public function render_agent_detail_page() {
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'crawler-record' ) );
         }
 
-        $key    = isset( $_GET['agent'] ) ? sanitize_key( wp_unslash( $_GET['agent'] ) ) : '';
+        $key    = isset( $_GET['agent'] ) && is_string( $_GET['agent'] ) ? sanitize_key( wp_unslash( $_GET['agent'] ) ) : '';
         $agents = $this->get_agents_flat();
 
         echo '<div class="wrap">';
@@ -1074,7 +2380,7 @@ class dzcr_Crawler_Record {
             return;
         }
 
-        $nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+        $nonce = isset( $_GET['_wpnonce'] ) && is_string( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
         if ( ! wp_verify_nonce( $nonce, 'dzcr_view_recent_pages_' . $key ) ) {
             echo '<h1>' . esc_html__( 'Crawler Recent Pages', 'crawler-record' ) . '</h1>';
             echo '<div class="notice notice-error"><p>' . esc_html__( 'The recent-pages link is invalid or has expired. Please return to the main Crawler Record page and try again.', 'crawler-record' ) . '</p></div>';
@@ -1084,31 +2390,64 @@ class dzcr_Crawler_Record {
 
         $label   = $this->get_label_for_key( $key );
         $history = $this->get_recent_page_history( $key );
+		$definition = $this->dzcr_registry->flat()[ $key ];
 
         echo '<h1>' . esc_html( $label ) . '</h1>';
-        echo '<p style="margin-top:10px;">' . esc_html__( 'Most recent frontend pages visited by this crawler, shown from newest to oldest.', 'crawler-record' ) . '</p>';
+		if ( ! empty( $definition['description'] ) ) {
+			echo '<div class="dzcr-agent-description">';
+			echo '<p>' . esc_html( $definition['description'] ) . '</p>';
+			if ( ! empty( $definition['doc'] ) ) {
+				echo '<p><a href="' . esc_url( $definition['doc'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Read the official crawler documentation', 'crawler-record' ) . '</a></p>';
+			}
+			echo '</div>';
+		}
+		$this->render_discouraged_notice();
+		$latest = $this->compute_agent_latest( $key );
+		if ( 'yellow' === $this->recency_status( isset( $latest['ts'] ) ? $latest['ts'] : 0 ) ) {
+			echo '<div class="notice notice-info" style="margin:16px 0 12px 0;"><p>' . esc_html__( 'This crawler has no recorded activity in the last 28 days. Its older recorded visits remain available in the Recent Pages table below.', 'crawler-record' ) . '</p></div>';
+		}
+		$this->render_recent_activity_dashboard( $key );
 
         if ( empty( $history ) ) {
             $diag   = [ 'group' => '-', 'rule' => '-' ];
-            $status = $this->robots_status_for_agent_path( $key, apply_filters( 'dzcr_admin_home_path', '/' ), $diag );
+			try {
+				/**
+				 * Filters the site-relative path used for crawler-detail robots.txt status.
+				 *
+				 * The value must begin with a slash; invalid values fall back to the home path.
+				 *
+				 * @since 1.0.0
+				 *
+				 * @param string $path Site-relative path evaluated when history is empty.
+				 */
+				$filtered_home_path = apply_filters( 'dzcr_admin_home_path', '/' );
+				$home_path = is_string( $filtered_home_path ) && '/' === substr( $filtered_home_path, 0, 1 ) ? $filtered_home_path : '/';
+			} catch ( Throwable $error ) {
+				$home_path = '/';
+			}
+            $status = $this->robots_status_for_agent_path( $key, $home_path, $diag );
 
             echo '<div class="notice notice-info" style="margin:16px 0 12px 0;"><p>' . esc_html__( 'No visits have been recorded yet for this crawler.', 'crawler-record' ) . '</p></div>';
-            echo '<h2 style="margin-top:0;">' . esc_html__( 'Robots Status', 'crawler-record' ) . '</h2>';
+            echo '<h2 style="margin-top:0;">' . esc_html__( 'robots.txt status', 'crawler-record' ) . '</h2>';
             echo '<p>' . wp_kses_post( $this->render_status_badge_expandable( $status, $diag ) ) . '</p>';
             echo '</div>';
             return;
         }
 
-        echo '<table class="widefat striped" style="margin-top:16px;">';
+		echo '<p style="margin-top:10px;">' . esc_html__( 'Up to 50 of this crawler’s latest recorded frontend visits, shown from newest to oldest.', 'crawler-record' ) . '</p>';
+		echo '<table class="widefat striped dzcr-history-table" style="margin-top:16px;">';
+		echo '<caption class="screen-reader-text">' . esc_html__( 'Latest recorded visits from this crawler, newest first', 'crawler-record' ) . '</caption>';
         echo '<thead><tr>';
         echo '<th scope="col" style="width:360px;">' . esc_html__( 'Visited', 'crawler-record' ) . '</th>';
+        echo '<th scope="col" style="width:100px;">' . esc_html__( 'Status', 'crawler-record' ) . '</th>';
         echo '<th scope="col">' . esc_html__( 'Page', 'crawler-record' ) . '</th>';
         echo '</tr></thead><tbody>';
 
         foreach ( $history as $visit ) {
             echo '<tr>';
-            echo '<td>' . wp_kses_post( $this->format_last_seen_cell( (float) $visit['ts'] ) ) . '</td>';
-            echo '<td><a href="' . esc_url( $visit['url'] ) . '">' . esc_html( $visit['url'] ) . '</a></td>';
+            echo '<td data-label="' . esc_attr__( 'Visited', 'crawler-record' ) . '">' . wp_kses_post( $this->format_last_seen_cell( (float) $visit['ts'] ) ) . '</td>';
+            echo '<td data-label="' . esc_attr__( 'Status', 'crawler-record' ) . '">' . wp_kses_post( $this->format_http_status_badge( (int) $visit['status'] ) ) . '</td>';
+            echo '<td data-label="' . esc_attr__( 'Page', 'crawler-record' ) . '">' . wp_kses_post( $this->format_visit_page( $visit ) ) . '</td>';
             echo '</tr>';
         }
 
@@ -1117,10 +2456,12 @@ class dzcr_Crawler_Record {
     }
 
     /**
-     * Determines if WordPress is currently discouraging search engines (`blog_public` = 0).
+     * Determines whether WordPress is currently discouraging search engines.
      *
-     * The helper is used to short‑circuit logic that would otherwise record activity,
-     * and to display a warning banner on admin screens.
+     * The helper only controls the informational warning; crawler recording and
+     * robots.txt evaluation continue independently.
+     *
+     * @since 1.0.0
      *
      * @return bool True when site‑wide crawling is disabled.
      */
@@ -1129,18 +2470,27 @@ class dzcr_Crawler_Record {
     }
 
     /**
-     * Builds a standard “blocked by WordPress setting” status array.
+     * Renders the shared warning shown when WordPress discourages search engines.
      *
-     * Returned from {@see robots_status_for_agent_path()} when the site is
-     * configured to discourage search engines.
+     * @since 1.0.0
      *
-     * @return array{state:string,reason:string} Blocking information.
+     * @param bool $compact Optional. Whether to use the compact presentation. Default false.
      */
-    private function forced_block_status() {
-        return [
-            'state'  => 'blocked',
-            'reason' => __( 'Blocked by WordPress "Discourage search engines" setting', 'crawler-record' ),
-        ];
+    private function render_discouraged_notice( bool $compact = false ) {
+        if ( ! $this->is_site_discouraged() ) {
+            return;
+        }
+
+        $settings_url = admin_url( 'options-reading.php' );
+        $style        = $compact ? 'margin:0 0 10px 0;' : 'margin-top:10px;';
+		echo '<div class="notice notice-warning" style="' . esc_attr( $style ) . '">'
+		   . '<p style="font-weight:700;font-size:14px;">' . esc_html__( 'WordPress is discouraging search engines from indexing this site.', 'crawler-record' ) . '</p>';
+        $message = sprintf(
+            /* translators: %s: URL to the WordPress Reading settings page. */
+			__( 'This preference asks compliant search engines not to index the site; it is not access control and does not guarantee that crawlers are blocked. The robots.txt status below is evaluated separately. Change the preference in <a href="%s">Settings > Reading</a>.', 'crawler-record' ),
+            esc_url( $settings_url )
+        );
+        echo '<p>' . wp_kses( $message, [ 'strong' => [], 'a' => [ 'href' => [] ] ] ) . '</p></div>';
     }
 
     /**
@@ -1150,69 +2500,14 @@ class dzcr_Crawler_Record {
      * The mapping is used for robots‑txt group selection.  When a key maps to
      * multiple tokens it is returned as an array of strings; otherwise a single‑element array.
      *
+     * @since 1.0.0
+     *
      * @param string $key The internal identifier for a bot.
      * @return array<string> The list of UA strings to check in robots.txt.
      */
-    private function robots_tokens_for_key(string $key): array {
-        // single source of truth for robots.txt tokens
-        switch (strtolower($key)) {
-            // Google
-            case 'googlebot_desktop':
-            case 'googlebot_smartphone':
-            case 'googlebot_legacy':
-            case 'googlebot_legacy_mozilla':
-                return ['Googlebot'];
-            case 'google_extended':
-                return ['Google-Extended'];
-            case 'google_agent_mobile':
-            case 'google_agent_desktop':
-                return ['Google-Agent'];
-
-            // Bing
-            case 'bingbot_desktop':
-            case 'bingbot_mobile':
-                return ['bingbot'];
-
-            // OpenAI
-            case 'openai_oai_searchbot': return ['OAI-SearchBot'];
-            case 'openai_chatgpt_user':  return ['ChatGPT-User'];
-            case 'openai_gptbot':        return ['GPTBot'];
-
-            // Anthropic
-            case 'claude_bot':           return ['ClaudeBot'];
-            case 'claude_user':          return ['Claude-User'];
-            case 'claude_searchbot':     return ['Claude-SearchBot'];
-
-            // Perplexity
-            case 'perplexity_bot':       return ['PerplexityBot'];
-            case 'perplexity_user':      return ['Perplexity-User']; // normalize Unicode hyphens
-
-            // Meta
-            case 'meta_externalagent':
-                return ['meta-externalagent'];
-            case 'meta_externalfetcher':
-                return ['meta-externalfetcher'];
-            case 'meta_webindexer':
-                return ['Meta-WebIndexer'];
-
-            // Apple
-            case 'applebot':
-                return ['Applebot'];
-            case 'applebot_extended':
-                return ['Applebot-Extended'];
-
-
-            // DuckDuckGo
-            case 'duckduckgo_search':    return ['DuckDuckBot'];
-            case 'duckduckgo_ai':        return ['DuckAssistBot'];
-
-            // Common Crawl
-            case 'commoncrawl_ccbot':     return ['CCBot'];
-
-            // Your crawler
-            case 'dizzysoft':            return ['dizzysoft'];
-        }
-        return [];
+	private function robots_tokens_for_key(string $key): array {
+		$definitions = $this->dzcr_registry->flat();
+		return isset( $definitions[ $key ]['robots_tokens'] ) && is_array( $definitions[ $key ]['robots_tokens'] ) ? $definitions[ $key ]['robots_tokens'] : array();
     }
 
     /**
@@ -1221,293 +2516,80 @@ class dzcr_Crawler_Record {
      * For these bots the per‑post “last‑seen” columns are marked “N/A” because it is
      * impossible to record an actual page visit.
      *
+     * @since 1.0.0
+     *
      * @param string $key The internal bot identifier.
      * @return bool True when the bot is robots‑only.
      */
-    private function is_robots_only_agent( string $key ): bool {
-        return in_array(
-            $key,
-            [
-                'google_extended',
-                'applebot_extended',
-            ],
-            true
-        );
-    }
-
-    /**
-     * Chooses the most specific robots.txt group that matches the requested bot tokens.
-     *
-     * The grouping algorithm follows the order of rules in the file: a group that
-     * lists a specific User‑Agent token and the longest matching rule wins.
-     * If no group matches, the first wildcard `*` group is returned (if present).
-     *
-     * @param string $robots_txt Raw robots.txt contents.
-     * @param array<string> $tokens List of canonical UA strings for the bot.
-     * @return array{agents:list<string>,rules:list<mixed>} The selected group’s agents and rules.
-     */
-    private function select_robots_group(string $robots_txt, array $tokens) {
-        $groups = $this->parse_robots_groups($robots_txt); // [['agents'=>[], 'rules'=>[]], ...]
-        $best   = $this->select_robots_group_exact_from_groups( $groups, $tokens );
-        if ($best) return $best;
-
-        // wildcard fallback: a group with exactly '*'
-        foreach ($groups as $g) {
-            foreach ($g['agents'] as $ua) {
-                if (trim($ua) === '*') return $g;
-            }
-        }
-        return ['agents'=>[], 'rules'=>[]];
-    }
-
-    /**
-     * Selects an exact user-agent group without applying the wildcard fallback.
-     *
-     * @param array<int,array{agents:array<string>,rules:array<mixed>}> $groups Parsed robots.txt groups.
-     * @param array<string> $tokens Canonical user-agent tokens to match.
-     * @return array{agents:array<string>,rules:array<mixed>}|null Exact matching group, or null.
-     */
-    private function select_robots_group_exact_from_groups( array $groups, array $tokens ) {
-        $tokens  = array_map( [ $this, 'normalize_hyphens' ], $tokens );
-        $best    = null;
-        $bestLen = -1;
-
-        foreach ( $groups as $group ) {
-            foreach ( $group['agents'] as $ua ) {
-                $ua = $this->normalize_hyphens( trim( $ua ) );
-                foreach ( $tokens as $token ) {
-                    if ( 0 === strcasecmp( $ua, $token ) && strlen( $ua ) > $bestLen ) {
-                        $best    = $group;
-                        $bestLen = strlen( $ua );
-                    }
-                }
-            }
-        }
-
-        return $best;
-    }
-
-    /**
-     * Selects the robots.txt group for an agent, including documented agent-specific fallbacks.
-     *
-     * Applebot follows Googlebot directives when no Applebot group exists, before falling back
-     * to the wildcard group. Other agents retain the standard exact-token then wildcard behavior.
-     *
-     * @param string $robots_txt Raw robots.txt contents.
-     * @param string $agent_key Internal crawler identifier.
-     * @return array{agents:array<string>,rules:array<mixed>} Selected group.
-     */
-    private function select_robots_group_for_agent( string $robots_txt, string $agent_key ): array {
-        if ( 'applebot' === strtolower( $agent_key ) ) {
-            $groups = $this->parse_robots_groups( $robots_txt );
-
-            $group = $this->select_robots_group_exact_from_groups( $groups, [ 'Applebot' ] );
-            if ( null !== $group ) {
-                return $group;
-            }
-
-            $group = $this->select_robots_group_exact_from_groups( $groups, [ 'Googlebot' ] );
-            if ( null !== $group ) {
-                return $group;
-            }
-        }
-
-        return $this->select_robots_group( $robots_txt, $this->robots_tokens_for_key( $agent_key ) );
-    }
-
-    /**
-     * Tests whether the supplied robots rule path is a strict prefix of $path.
-     *
-     * The helper is used by {@see robots_txt_allows()} when applying the longest‑prefix
-     * rule logic.
-     *
-     * @param string $path The request path.
-     * @param string $rule The rule path defined in robots.txt.
-     * @return bool True when $rule is a prefix of $path.
-     */
-    private function path_prefix_match(string $path, string $rule): bool {
-        return ($rule !== '') && strncmp($path, $rule, strlen($rule)) === 0;
-    }
-
-    /**
-     * Normalises a URL path so that an empty string becomes “/”.
-     *
-     * An empty path can cause subtle bugs in robots‑txt evaluation and is treated
-     * as the root path by WordPress.
-     *
-     * @param string $p The original path.
-     * @return string Normalised path.
-     */
-    private function normalize_path(string $p): string {
-        return ($p === '') ? '/' : $p;
-    }
-
-    /**
-     * Replaces every form of Unicode hyphen (–, ‑, －, …) with a simple ASCII hyphen.
-     *
-     * The rule set is chosen to avoid false mismatches when a site’s robots.txt
-     * contains variant hyphens in its UA tokens.
-     *
-     * @param string $s Input string.
-     * @return string Normalised string.
-     */
-    private function normalize_hyphens(string $s): string {
-        return preg_replace('/[\x{2010}-\x{2015}\x{2212}\x{FE58}\x{FE63}\x{FF0D}]/u','-',$s);
-    }
-
-    /**
-     * Parses the raw robots.txt into an array of agent‑group objects.
-     *
-     * The parser emits structures of the form:
-     *   [{'agents'=>[...], 'rules'=>[['allow'|'disallow', '/path'], ...]}, ...]
-     *  * Non‑essential lines (`Sitemap:`, `Crawl‑delay:`, comments) are ignored.
-     *  * Blank lines reset state, but a group is only flushed when a director is encountered.
-     *
-     * @param string $txt Raw robots.txt string.
-     * @return array<List<string>,list<mixed>> List of groups, each with `agents` and `rules`.
-     */
-    private function parse_robots_groups(string $txt): array {
-        $lines = preg_split('/\R/u', $txt);
-        $groups = []; $agents = []; $rules = []; $had_directive = false;
-
-        $flush = function() use (&$groups,&$agents,&$rules,&$had_directive) {
-            if ($agents || $rules) { $groups[] = ['agents'=>$agents, 'rules'=>$rules]; }
-            $agents = []; $rules = []; $had_directive = false;
-        };
-
-        foreach ($lines as $raw) {
-            $line = trim(preg_replace('/#.*/','', $raw));
-            if ($line === '') continue;
-
-            if (stripos($line,'user-agent:') === 0) {
-                // start a new group only if we already saw any directive in the current group
-                if ($agents && $had_directive) { $flush(); }
-                $ua = trim(substr($line, strlen('user-agent:')));
-                if ($ua !== '') $agents[] = $ua;
-                continue;
-            }
-
-            if (stripos($line,'allow:') === 0) {
-                $had_directive = true;
-                $val = trim(substr($line, strlen('allow:')));
-                if ($val !== '') { $rules[] = ['allow', $val]; }
-                continue;
-            }
-
-            if (stripos($line,'disallow:') === 0) {
-                $had_directive = true;
-                $val = trim(substr($line, strlen('disallow:')));
-                if ($val !== '') { $rules[] = ['disallow', $val]; }
-                continue;
-            }
-
-            // ignore Sitemap:, Crawl-delay:, etc.
-        }
-
-        $flush();
-        return $groups;
+	private function is_robots_only_agent( string $key ): bool {
+		$definitions = $this->dzcr_registry->flat();
+		return isset( $definitions[ $key ]['type'] ) && 'robots-only' === $definitions[ $key ]['type'];
     }
 
     /**
      * Retrieves the active robots.txt for the current site.
      *
-     * The method respects the order imposed by the WordPress core:
-     *   1. Physical `robots.txt` file
-     *   2. `wp_robots()` (WP 5.7+)
-     *   3. `do_robots` action
-     *   4. `robots_txt` filter
+     * A readable physical file is authoritative. Otherwise, the method builds
+     * WordPress's virtual robots.txt defaults and lets the standard `robots_txt`
+     * filter apply any site- or plugin-specific changes. It deliberately avoids
+     * calling `do_robots()`, which also sends an HTTP Content-Type header.
      *
-     * @return string|null The robots.txt contents, or `null` if none could be generated.
+     * @since 1.0.0
+     *
+     * @param string|null $source Optional. Receives the source label by reference. Default null.
+     * @return string|null The robots.txt contents, or null if none could be generated.
      */
-    private function get_local_robots_txt() {
-        // 1. Physical robots.txt file takes precedence
+    private function get_local_robots_txt( &$source = null ) {
+		if ( is_array( $this->dzcr_robots_source_cache ) ) {
+			$source = $this->dzcr_robots_source_cache['source'];
+			return $this->dzcr_robots_source_cache['body'];
+		}
+        $source = null;
+
+        // A physical robots.txt file takes precedence, including an empty file.
         $file = ABSPATH . 'robots.txt';
         if ( @is_readable( $file ) ) {
             $body = @file_get_contents( $file );
-            if ( is_string( $body ) && '' !== trim( $body ) ) {
+            if ( is_string( $body ) ) {
+                $source = __( 'Physical /robots.txt', 'crawler-record' );
+				$this->dzcr_robots_source_cache = array( 'source' => $source, 'body' => $body );
                 return $body;
             }
         }
 
-        // 2. Prefer wp_robots() when available (WP 5.7+)
-        if ( function_exists( 'wp_robots' ) ) {
-            ob_start();
-            wp_robots();
-            $out = ob_get_clean();
-            if ( is_string( $out ) && '' !== trim( $out ) ) {
-                return $out;
-            }
-        }
+		$output = "User-agent: *\n";
+		$output .= 'Disallow: ' . wp_parse_url( admin_url(), PHP_URL_PATH ) . "\n";
+		$output .= 'Allow: ' . wp_parse_url( admin_url( 'admin-ajax.php' ), PHP_URL_PATH ) . "\n";
+		$unfiltered_output = $output;
 
-        // 3. Fallback to core do_robots action
-        // do_robots is a WordPress core action used to generate robots.txt output.
-        ob_start();
-        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-        do_action( 'do_robots' );
-        $out = ob_get_clean();
-        if ( is_string( $out ) && '' !== trim( $out ) ) {
-            return $out;
-        }
-
-        // 4. Final fallback via robots_txt filter
-        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-        $output = apply_filters( 'robots_txt', '', get_option( 'blog_public' ) );
-        if ( is_string( $output ) && '' !== trim( $output ) ) {
+		try {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- robots_txt is the WordPress core filter for virtual robots.txt output.
+			$output = apply_filters( 'robots_txt', $output, (bool) get_option( 'blog_public' ) );
+		} catch ( Throwable $error ) {
+			$output = $unfiltered_output;
+		}
+        if ( is_string( $output ) ) {
+            $source = __( 'WordPress virtual robots.txt', 'crawler-record' );
+			$this->dzcr_robots_source_cache = array( 'source' => $source, 'body' => $output );
             return $output;
         }
 
+		$this->dzcr_robots_source_cache = array( 'source' => null, 'body' => null );
         return null;
-    }
-
-    /**
-     * Determines whether the given bot is allowed to fetch $path based on the active robots.txt.
-     *
-     * Implements the standard longest‑prefix‑wins rule for a single bot’s group.  The method
-     * returns `true` for ``allow`` or for paths that match no rule (default allow).
-     *
-     * @param string $robots_txt The retrieved robots.txt contents.
-     * @param string $agent_key The internal identifier for the bot.
-     * @param string $path The requested URL path (starting with “/”).
-     * @return bool True when crawling is permitted, false when disallowed.
-     */
-    private function robots_txt_allows(string $robots_txt, string $agent_key, string $path): bool {
-        $group = $this->select_robots_group_for_agent( $robots_txt, $agent_key );
-
-        // normalize path
-        $path = (string) $path;
-        if ($path === '' || $path[0] !== '/') $path = '/' . ltrim($path, '/');
-
-        // longest-path-wins within the selected group
-        $winner = null; $winnerLen = -1;
-        foreach ($group['rules'] as $rule) {
-            [$type, $rulePath] = $rule;
-            $rulePath = $this->normalize_path($rulePath ?? '');
-            if ($this->path_prefix_match($path, $rulePath)) {
-                $len = strlen($rulePath);
-                if ($len > $winnerLen || ($len === $winnerLen && $type === 'allow' && $winner !== 'allow')) {
-                    $winner = $type;
-                    $winnerLen = $len;
-                }
-            }
-        }
-        // default allow if no matching rule
-        return $winner !== 'disallow';
     }
 
     /**
      * Public API that reports the allow/blocked status for a bot and a specific path.
      *
-     * The method first checks whether the site globally discourages crawlers (`blog_public=0`).
-     * If not, it loads the robots.txt, selects the appropriate group, and evaluates
-     * the path.  A detailed diagnostic array (group name, rule used) is returned
-     * alongside the status.  When a global block applies, the status is `blocked`
-     * with a specific reason.
+	 * The WordPress indexing preference is reported separately because it is not
+	 * access control. This method evaluates only the active robots.txt source.
+     *
+     * @since 1.0.0
      *
      * @param string $agent_key The bot’s internal key (e.g. 'googlebot_desktop').
      * @param string $path Path fragment (starting with “/”) to test.
-     * @param array|null $diag Optional reference parameter that receives diagnostics about
-     *                         the matching group and rule; can be omitted if not needed.
-     * @return array{state:string,reason:string}<p>Possible `state` values: `allowed`, `blocked`, `unknown`.</p>
+     * @param array|null $diag Optional. Receives matching diagnostics by reference. Default null.
+     * @return array{state:string,reason:string} Result state and human-readable reason.
      */
     public function robots_status_for_agent_path( $agent_key, $path, &$diag = null ) {
         if ( 'perplexity_user' === $agent_key ) {
@@ -1552,21 +2634,40 @@ class dzcr_Crawler_Record {
                 'reason' => __( 'Meta documents that this user-requested crawler may bypass robots.txt.', 'crawler-record' ),
             ];
         }
-        if ( $this->is_site_discouraged() ) {
-            if ( is_array( $diag ) ) { $diag['group'] = 'blog_public=0'; $diag['rule'] = 'global block'; }
-            return $this->forced_block_status();
-        }
-        $robots = $this->get_local_robots_txt();
+		if ( 'amazon_user' === $agent_key ) {
+			$reason = __( 'Amazon documents that Amzn-User is user-triggered and may not follow all robots.txt directives.', 'crawler-record' );
+			if ( is_array( $diag ) ) {
+				$diag['group'] = 'Amzn-User';
+				$diag['rule']  = $reason;
+			}
+			return [
+				'state'  => 'info',
+				'reason' => $reason,
+			];
+		}
+		$robots_source = null;
+        $robots = $this->get_local_robots_txt( $robots_source );
         if ( null === $robots ) {
             return [ 'state' => 'unknown', 'reason' => __( 'Could not generate robots.txt locally', 'crawler-record' ) ];
         }
-        $allowed = $this->robots_txt_allows( $robots, $agent_key, $path );
-        if ( is_array( $diag ) ) {
-            $g = $this->select_robots_group_for_agent( $robots, $agent_key );
-            $diag['group'] = $g['agents'][0] ?? '(none)';
-            $diag['rule']  = '(longest path)';
-        }
-        return $allowed
+		$definitions = $this->dzcr_registry->flat();
+		$fallback_tokens = isset( $definitions[ $agent_key ]['fallback'] ) ? $definitions[ $agent_key ]['fallback'] : [];
+		try {
+			$result = $this->dzcr_robots_evaluator->evaluate( $robots, $this->robots_tokens_for_key( $agent_key ), is_string( $path ) ? $path : '/', $fallback_tokens );
+		} catch ( Throwable $error ) {
+			if ( is_array( $diag ) ) {
+				$diag['source'] = $robots_source ?: '-';
+				$diag['group'] = '-';
+				$diag['rule'] = __( 'Robots evaluation could not be completed.', 'crawler-record' );
+			}
+			return array( 'state' => 'unknown', 'reason' => __( 'Unknown', 'crawler-record' ) );
+		}
+		if ( is_array( $diag ) ) {
+			$diag['source'] = $robots_source ?: '-';
+			$diag['group'] = ! empty( $result['agents'] ) ? implode( ', ', $result['agents'] ) : '(none)';
+			$diag['rule']  = '' !== $result['rule'] ? $result['rule'] : __( 'No matching rule; allowed by default', 'crawler-record' );
+		}
+		return $result['allowed']
             ? [ 'state' => 'allowed', 'reason' => 'robots.txt allows' ]
             : [ 'state' => 'blocked', 'reason' => 'robots.txt disallows' ];
     }
@@ -1580,8 +2681,10 @@ class dzcr_Crawler_Record {
      *   * Red with a cross for “blocked”
      *   * Grey for “unknown”
      *
+     * @since 1.0.0
+     *
      * @param array{state:string,reason:string} $status Returned from {@see robots_status_for_agent_path()}.
-     * @param array{group:string,rule:string} $diag Diagnostics array for detail output.
+     * @param array{source?:string,group:string,rule:string} $diag Diagnostics array for detail output.
      * @return string Safe HTML for the badge + details element.
      */
     private function render_status_badge_expandable( $status, $diag ) {
@@ -1589,9 +2692,9 @@ class dzcr_Crawler_Record {
         $reason = isset( $status['reason'] ) ? $status['reason'] : '';
         $badge  = '';
         if ( 'allowed' === $state ) {
-            $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#e6ffed;color:#04642d;">' . esc_html__( '&#10003; Allowed', 'crawler-record' ) . '</span>';
+            $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#e6ffed;color:#04642d;"><span aria-hidden="true">✓</span> ' . esc_html__( 'Allowed', 'crawler-record' ) . '</span>';
         } elseif ( 'blocked' === $state ) {
-            $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#ffecec;"><a href="' . esc_url(home_url('/robots.txt')) . '" style="text-decoration:underline;color:#8a1f11" target="_blank">' . esc_html__( '&#10007; Blocked', 'crawler-record' ) . '</a></span>';
+            $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#ffecec;"><a href="' . esc_url( home_url( '/robots.txt' ) ) . '" style="text-decoration:underline;color:#8a1f11" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">✗</span> ' . esc_html__( 'Blocked', 'crawler-record' ) . '</a></span>';
         } elseif ( 'info' === $state ) {
             $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#f1f1f1;color:#555;">' . esc_html__( 'N/A', 'crawler-record' ) . '</span>';
 
@@ -1603,10 +2706,12 @@ class dzcr_Crawler_Record {
         } else {
             $badge = '<span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#f1f1f1;color:#555;">' . esc_html__( 'Unknown', 'crawler-record' ) . '</span>';
         }
-        $group_l = esc_html__( 'Matched group', 'crawler-record' );
-        $rule_l  = esc_html__( 'Rule', 'crawler-record' );
+        $source_l = esc_html__( 'Source', 'crawler-record' );
+        $group_l  = esc_html__( 'Matched group', 'crawler-record' );
+        $rule_l   = esc_html__( 'Rule', 'crawler-record' );
         $details = '<details style="margin-top:6px;"><summary>' . ( $reason ? esc_html( $reason ) : esc_html__( 'Details', 'crawler-record' ) ) . '</summary>'
             . '<div style="padding:6px 0;">'
+            . '<div><strong>' . esc_html( $source_l ) . ':</strong> ' . esc_html( isset( $diag['source'] ) ? $diag['source'] : '-' ) . '</div>'
             . '<div><strong>' . esc_html( $group_l ) . ':</strong> ' . esc_html( isset( $diag['group'] ) ? $diag['group'] : '-' ) . '</div>'
             . '<div><strong>' . esc_html( $rule_l ) . ':</strong> '  . esc_html( isset( $diag['rule'] )  ? $diag['rule']  : '-' ) . '</div>'
             . '</div></details>';
@@ -1615,62 +2720,273 @@ class dzcr_Crawler_Record {
     }
 
     /**
-     * Formats a UNIX timestamp (with microseconds) into a human‑readable “time‑ago” string
-     * plus the exact date/time in the site’s configured timezone.
+     * Formats a captured HTTP response status for recent-page reporting.
+     *
+     * @since 1.0.0
+     *
+     * @param int $status HTTP response status, or zero when unavailable.
+     * @return string Safe HTML status badge.
+     */
+    private function format_http_status_badge( $status ) {
+		return $this->dzcr_admin_presenter->http_status_badge( $status );
+    }
+
+    /**
+     * Formats a stored crawl URL, preventing truncated URLs from becoming broken links.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url Stored URL or URL prefix.
+     * @param bool   $excessive      Optional. Whether the URL was shortened. Default false.
+     * @param bool   $allow_external Optional. Whether external redirects may link. Default false.
+     * @return string Safe HTML for the URL report cell.
+     */
+    private function format_crawl_url( string $url, bool $excessive = false, bool $allow_external = false ): string {
+		if ( $excessive ) {
+			return '<code style="white-space:normal;word-break:break-all;">' . esc_html( $url ) . '&hellip;</code>'
+				. '<br><em>' . esc_html__( 'Long address — shortened and not linked', 'crawler-record' ) . '</em>';
+        }
+
+		$is_local = $this->is_local_crawl_url( $url );
+		if ( ! $allow_external && ! $is_local ) {
+			return '<code style="white-space:normal;word-break:break-all;">' . esc_html( $url ) . '</code><br><em>' . esc_html__( 'Different site address — not linked', 'crawler-record' ) . '</em>';
+		}
+		if ( $allow_external && ! $is_local ) {
+			return '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $url ) . '</a>'
+				. '<br><em>' . esc_html__( 'Leads to another site — opens in a new tab', 'crawler-record' ) . '</em>';
+		}
+
+        return '<a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a>';
+    }
+
+	/**
+	 * Checks whether a recorded source URL belongs to the configured home or site host.
+	 *
+	 * Source URLs failing this check are displayed as text rather than administrator-
+	 * clickable links, providing a second boundary behind request-authority validation.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $url Normalized absolute crawl URL.
+	 * @return bool Whether the host is one of WordPress's configured site hosts.
+	 */
+	private function is_local_crawl_url( string $url ): bool {
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+		if ( ! is_string( $host ) || '' === $host ) {
+			return false;
+		}
+		$allowed = array_filter( array( wp_parse_url( home_url( '/' ), PHP_URL_HOST ), wp_parse_url( site_url( '/' ), PHP_URL_HOST ) ), 'is_string' );
+		return in_array( strtolower( $host ), array_map( 'strtolower', $allowed ), true );
+	}
+
+	/**
+	 * Formats a requested URL and its optional redirect destination.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<string,mixed> $visit Normalized recent-history row.
+	 * @return string Safe HTML for the Recent Pages report.
+	 */
+	private function format_visit_page( array $visit ): string {
+		$output = $this->format_crawl_url(
+			isset( $visit['url'] ) ? (string) $visit['url'] : '',
+			! empty( $visit['excessive'] )
+		);
+		$status = isset( $visit['status'] ) ? (int) $visit['status'] : 0;
+		if ( $status < 300 || $status >= 400 || 304 === $status ) {
+			return $output;
+		}
+
+		if ( ! empty( $visit['redirect_omitted'] ) ) {
+			$destination = '<em>' . esc_html__( 'Address is too long- destination not shown.', 'crawler-record' ) . '</em>';
+		} elseif ( ! empty( $visit['redirect_url'] ) ) {
+			if ( isset( $visit['url'] ) && (string) $visit['url'] === (string) $visit['redirect_url'] ) {
+				return $output
+					. '<div class="dzcr-redirect-destination"><strong>'
+					. esc_html__( 'Redirect Destination.', 'crawler-record' )
+					. '</strong></div>';
+			}
+			$destination = $this->format_crawl_url(
+				(string) $visit['redirect_url'],
+				! empty( $visit['redirect_excessive'] ),
+				true
+			);
+		} else {
+			return $output;
+		}
+
+		return $output
+			. '<div class="dzcr-redirect-destination"><span aria-hidden="true">&rarr;</span> '
+			. '<strong>' . esc_html__( 'Redirects to:', 'crawler-record' ) . '</strong> '
+			. $destination . '</div>';
+	}
+
+    /**
+	 * Formats a stored high-precision timestamp without exposing noisy microseconds.
      *
      * The output is safe for HTML rendering and is not localized beyond what
      * WordPress’ `human_time_diff()` and `wp_date()` provide.
      *
-     * @param float $ts Timestamp value returned by `microtime(true)`.
+     * @since 1.0.0
+     *
+     * @param float $ts Timestamp value returned by microtime().
      * @return string The formatted cell content; if $ts is falsy, “Not Yet” is returned.
      */
     private function format_last_seen_cell( $ts ) {
-        if ( $ts ) {
-            $f     = (float) $ts;
-            $sec   = (int) floor( $f );
-            $micro = sprintf( '%06d', (int) round( ( $f - $sec ) * 1000000 ) );
-            $human  = human_time_diff( $sec, time() ) . ' ' . __( 'ago', 'crawler-record' );
-            $format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
-            $local  = $this->format_site_tz( $sec, $format );
-
-            return '<strong>' . esc_html( $human ) . '</strong><br><span style="color:#666;">'
-                . esc_html( $local ) . '.' . esc_html( $micro ) . '</span>';
-        }
-        return '<em>' . esc_html__( 'Not Yet', 'crawler-record' ) . '</em>';
+		return $this->dzcr_admin_presenter->last_seen( $ts );
     }
 
     /**
      * Builds the display string used in admin‑bar nodes.
      *
      * It shows the label, the relative “time‑ago” string, and the absolute timestamp
-     * (with microseconds).  If no timestamp is available, “Not Yet” is used.
+	 * in the site's configured timezone. If no timestamp is available, “Not Yet” is used.
+     *
+     * @since 1.0.0
      *
      * @param string $label Human‑readable name of the agent.
      * @param float $ts Timestamp value or 0 for “Not Yet”.
-     * @param string $suffix Optional suffix string to append after the label.
+     * @param string $suffix Optional. Context appended after the label. Default empty.
      * @return string The formatted admin‑bar line.
      */
     private function format_admin_bar_line( $label, $ts, $suffix = '' ) {
-        $label_html = esc_html( $label ) . ( $suffix ? ' ' . esc_html( $suffix ) : '' );
-        if ( $ts ) {
-            $f     = (float) $ts;
-            $sec   = (int) floor( $f );
-            $micro = sprintf( '%06d', (int) round( ( $f - $sec ) * 1000000 ) );
-            $human  = human_time_diff( $sec, time() ) . ' ' . __( 'ago', 'crawler-record' );
-            $format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
-            $local  = $this->format_site_tz( $sec, $format );
-            return $label_html . ' - ' . esc_html( $human ) . ' (' . esc_html( $local ) . '.' . esc_html( $micro ) . ')';
-        }
-        return $label_html . ' - ' . esc_html__( 'Not Yet', 'crawler-record' );
+		return $this->dzcr_admin_presenter->admin_bar_line( $label, $ts, $suffix );
     }
+
+	/**
+	 * Returns the visit-recency indicator used for individual crawler rows.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param float|string $ts Stored visit timestamp, or an empty value when unseen.
+	 * @return string Neutral symbol for unseen, older, or recent activity.
+	 */
+	private function recency_icon( $ts ) {
+		$status = $this->recency_status( $ts );
+		return [ 'red' => '○', 'yellow' => '◷', 'green' => '✓' ][ $status ];
+	}
+
+	/**
+	 * Classifies a crawler's latest timestamp using the shared 28-day boundary.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param float|string $ts Stored visit timestamp, or an empty value when unseen.
+	 * @param int|null      $now Optional. Comparison time for tests. Default null.
+	 * @return string One of red, yellow, or green.
+	 */
+	private function recency_status( $ts, $now = null ) {
+		$timestamp = (float) $ts;
+		if ( $timestamp <= 0 ) {
+			return 'red';
+		}
+		$comparison_time = is_int( $now ) ? $now : time();
+		if ( $comparison_time - (int) floor( $timestamp ) > 28 * DAY_IN_SECONDS ) {
+			return 'yellow';
+		}
+		return 'green';
+	}
+
+	/**
+	 * Assigns a stale crawler to a latest-visit age bucket for dashboard reporting.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param float|string $ts Stored latest-visit timestamp.
+	 * @param int|null      $now Optional. Comparison time for tests. Default null.
+	 * @return string Bucket key, or an empty string when the crawler is not stale.
+	 */
+	private function staleness_bucket( $ts, $now = null ) {
+		$timestamp       = (float) $ts;
+		$comparison_time = is_int( $now ) ? $now : time();
+		$age             = $comparison_time - (int) floor( $timestamp );
+		if ( $timestamp <= 0 || $age <= 28 * DAY_IN_SECONDS ) {
+			return '';
+		}
+		if ( $age <= 60 * DAY_IN_SECONDS ) {
+			return '29_60';
+		}
+		if ( $age <= 90 * DAY_IN_SECONDS ) {
+			return '61_90';
+		}
+		if ( $age <= 180 * DAY_IN_SECONDS ) {
+			return '91_180';
+		}
+		if ( $age <= 365 * DAY_IN_SECONDS ) {
+			return '181_365';
+		}
+		return '365_plus';
+	}
+
+	/**
+	 * Renders the main dashboard's timestamp-derived crawler status overview.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<string,array<string,mixed>> $agent_groups Registry groups in display order.
+	 * @param array<string,array<string,mixed>> $latest_by_agent Latest state keyed by crawler.
+	 */
+	private function render_recency_overview( array $agent_groups, array $latest_by_agent ) {
+		$sections = [
+			'green'  => [ 'icon' => '✓', 'label' => __( 'Recently active', 'crawler-record' ), 'explanation' => __( 'Recorded within the last 28 days', 'crawler-record' ), 'count' => 0 ],
+			'yellow' => [ 'icon' => '◷', 'label' => __( 'Not seen recently', 'crawler-record' ), 'explanation' => __( 'Last recorded more than 28 days ago', 'crawler-record' ), 'count' => 0 ],
+			'red'    => [ 'icon' => '○', 'label' => __( 'No visits recorded yet', 'crawler-record' ), 'explanation' => __( 'Not recorded since tracking began', 'crawler-record' ), 'count' => 0 ],
+		];
+
+		foreach ( $agent_groups as $wrap ) {
+			foreach ( array_keys( $wrap['items'] ) as $key ) {
+				if ( $this->is_robots_only_agent( $key ) ) {
+					continue;
+				}
+				$latest = isset( $latest_by_agent[ $key ] ) ? $latest_by_agent[ $key ] : [ 'ts' => 0 ];
+				$status = $this->recency_status( $latest['ts'] );
+				$sections[ $status ]['count']++;
+			}
+		}
+
+		echo '<section class="dzcr-recency-overview" aria-labelledby="dzcr-recency-overview-title">';
+		echo '<h2 id="dzcr-recency-overview-title">' . esc_html__( 'When crawlers last visited', 'crawler-record' ) . '</h2>';
+		echo '<p>' . esc_html__( 'This overview groups crawlers by when they were last recorded on your site. Select a group to explore its activity and view the matching crawlers below.', 'crawler-record' ) . '</p>';
+		echo '<div class="dzcr-recency-overview-grid">';
+		foreach ( $sections as $status => $section ) {
+			echo '<button type="button" class="dzcr-recency-filter" data-dzcr-color-choice="' . esc_attr( $status ) . '" data-dzcr-filter-label="' . esc_attr( $section['label'] ) . '" aria-pressed="false">';
+			echo '<span class="dzcr-recency-icon" aria-hidden="true">' . esc_html( $section['icon'] ) . '</span>';
+			echo '<span class="dzcr-recency-text"><span class="dzcr-recency-label">' . esc_html( $section['label'] ) . '</span><small>' . esc_html( $section['explanation'] ) . '</small></span>';
+			echo '<strong class="dzcr-recency-count">' . esc_html( (string) $section['count'] ) . '</strong>';
+			echo '</button>';
+		}
+		echo '</div><div class="dzcr-recency-actions">';
+		echo '<button type="button" class="button dzcr-show-all" data-dzcr-color-choice="" data-dzcr-filter-label="' . esc_attr__( 'All crawlers', 'crawler-record' ) . '" aria-pressed="true" hidden>' . esc_html__( 'Show all crawlers', 'crawler-record' ) . '</button>';
+		echo '</div></section>';
+	}
+
+	/**
+	 * Renders the shared accessible legend for crawler visit recency indicators.
+	 *
+	 * The editor meta box uses this key to explain its neutral recency symbols;
+	 * the main dashboard uses the interactive status overview instead.
+	 *
+	 * @since 1.0.0
+	 */
+	private function render_recency_key() {
+		echo '<div class="dzcr-recency-key" aria-label="' . esc_attr__( 'Last seen status key', 'crawler-record' ) . '">';
+		echo '<strong>' . esc_html__( 'Last seen:', 'crawler-record' ) . '</strong>';
+		echo '<span><span style="display:inline-block;min-width:1.1em;font-size:17px;line-height:1;vertical-align:-1px;color:#646970;" aria-hidden="true">○</span> ' . esc_html__( 'No visits recorded yet', 'crawler-record' ) . '</span>';
+		echo '<span><span style="display:inline-block;min-width:1.1em;font-size:17px;line-height:1;vertical-align:-1px;color:#646970;" aria-hidden="true">◷</span> ' . esc_html__( 'Last visit over 28 days ago', 'crawler-record' ) . '</span>';
+		echo '<span><span style="display:inline-block;min-width:1.1em;font-size:17px;line-height:1;vertical-align:-1px;color:#646970;" aria-hidden="true">✓</span> ' . esc_html__( 'Visited within the last 28 days', 'crawler-record' ) . '</span>';
+		echo '</div>';
+	}
 
     /**
      * Formats the “last page” cell of the admin dashboard table.
      *
-     * Accepts either a post ID or a raw URL string.  The output is a clickable link
-     * that opens the page in a new tab.  Empty or missing values become a dash.
+     * Accepts either a post ID or a raw URL string. Recognized local URLs are linked
+     * in the current tab; unrecognized hosts remain diagnostic text. Empty values become a dash.
      *
-     * @param array{ts:float,type:string,post_id:int,url:string,ua:string} $latest Data from {@see compute_agent_latest()}.
+     * @since 1.0.0
+     *
+     * @param array{ts:float,type:string,post_id:int,url:string,ua:string,url_excessive:bool} $latest
+     *        Latest crawler context from compute_agent_latest().
      * @return string The safe HTML for the link or a dash.
      */
     private function format_context_cell_url_only( $latest ) {
@@ -1679,88 +2995,57 @@ class dzcr_Crawler_Record {
         }
         if ( 'post' === $latest['type'] && $latest['post_id'] ) {
             $url = get_permalink( $latest['post_id'] );
-            return '<a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a>';
+            if ( $this->is_url_length_rejected( (string) $url ) ) {
+				return '<em>' . esc_html__( 'Address not shown because it is unusually long', 'crawler-record' ) . '</em>';
+            }
+            $excessive = $this->is_url_length_excessive( (string) $url );
+            return $this->format_crawl_url( $this->sanitize_url_for_storage( (string) $url ), $excessive );
         }
         if ( 'url' === $latest['type'] && ! empty( $latest['url'] ) ) {
-            $u = $latest['url'];
-            return '<a href="' . esc_url( $u ) . '">' . esc_html( $u ) . '</a>';
+            return $this->format_crawl_url( (string) $latest['url'], ! empty( $latest['url_excessive'] ) );
         }
         return '<em>-</em>';
     }
 
     /**
-     * Returns the current site time in the configured timezone, formatted with the given mask.
-     *
-     * Wrapper around `wp_date()` (WordPress 5.5+) and falls back to
-     * `date_i18n()` on older cores.  The function takes a UNIX timestamp
-     * (seconds since the epoch) and a PHP date format string.
-     *
-     * @param int $sec Unix timestamp in seconds.
-     * @param string $format PHP date format mask.
-     * @return string Formatted date/time string.
-     */
-    private function format_site_tz( $sec, $format ) {
-        if ( function_exists( 'wp_date' ) ) {
-            return wp_date( $format, $sec );
-        }
-        return date_i18n( $format, $sec, true );
-    }
-
-    /**
      * Computes the most recent event for a given bot across the entire site.
      *
-     * The algorithm inspects:
-     *   1. The post‑meta value of the last seen timestamp and associated UA for the last post that bot hit.
-     *   2. The `dzcr_latest_url_{$key}` option that records the most recently accessed URL.
-     *   3. Falls back to a default empty result if nothing is found.
+     * Reads the validated consolidated state, which lazily imports legacy post and
+     * option records when no versioned state exists yet.
      *
-     * The function returns the candidate that has the greatest timestamp, together with
-     * the type (“post” or “url”) and details of the location.
+     * @since 1.0.0
      *
      * @param string $key Internal bot identifier.
-     * @return array{ts:float,type:string,post_id:int,url:string,ua:string} The best match.
+     * @return array{ts:float,type:string,post_id:int,url:string,ua:string,url_excessive:bool,status:int}
+     *        Most recent normalized crawler context.
      */
-    private function compute_agent_latest( $key ) {
-        $best = [ 'ts' => 0.0, 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => '' ];
-
-        // 1) Latest post-based event (via post meta)
-        $last_pid = (int) get_option( $this->dzcr_lastpost_prefix . $key, 0 );
-        if ( $last_pid ) {
-            $ts = (float) get_post_meta( $last_pid, $this->dzcr_meta_prefix . $key, true );
-            if ( $ts > 0 ) {
-                $ua = (string) get_post_meta( $last_pid, '_dzcr_lastua_' . $key, true );
-                $best = [
-                    'ts'      => $ts,
-                    'type'    => 'post',
-                    'post_id' => $last_pid,
-                    'url'     => get_permalink( $last_pid ),
-                    'ua'      => $ua,
-                ];
-            }
-        }
-
-        // 2) Latest URL hit (single consolidated option; no DB scan)
-        $latest = get_option( 'dzcr_latest_url_' . $key, [] );
-        if ( is_array( $latest ) && ! empty( $latest['url'] ) && isset( $latest['ts'] ) ) {
-            $lts = (float) $latest['ts'];
-            if ( $lts > (float) $best['ts'] ) {
-                $best = [
-                    'ts'      => $lts,
-                    'type'    => 'url',
-                    'post_id' => 0,
-                    'url'     => (string) $latest['url'],
-                    'ua'      => (string) ( $latest['ua'] ?? '' ),
-                ];
-            }
-        }
-
-        return $best;
-    }
+	private function compute_agent_latest( $key ) {
+		$state  = $this->dzcr_storage->get_state( $key );
+		$latest = isset( $state['latest'] ) && is_array( $state['latest'] ) ? $state['latest'] : [];
+		if ( empty( $latest['ts'] ) || empty( $latest['url'] ) ) {
+			return [ 'ts' => (float) $state['last_seen'], 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => (string) $state['last_ua'], 'url_excessive' => false, 'status' => 0 ];
+		}
+		if ( (float) $state['last_seen'] > (float) $latest['ts'] ) {
+			return [ 'ts' => (float) $state['last_seen'], 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => (string) $state['last_ua'], 'url_excessive' => false, 'status' => 0 ];
+		}
+		$post_id = isset( $latest['post_id'] ) ? (int) $latest['post_id'] : 0;
+		return [
+			'ts'             => (float) $latest['ts'],
+			'type'           => $post_id ? 'post' : 'url',
+			'post_id'        => $post_id,
+			'url'            => (string) $latest['url'],
+			'ua'             => isset( $latest['ua'] ) ? (string) $latest['ua'] : (string) $state['last_ua'],
+			'url_excessive'  => ! empty( $latest['excessive'] ),
+			'status'         => isset( $latest['status'] ) ? (int) $latest['status'] : 0,
+		];
+	}
 
     /**
-     * Adds “Settings” and “Documentation” links to the plugin’s row in the admin‑plugins page.
+     * Adds “Dashboard” and “Documentation” links to the plugin’s row in the plugins screen.
      *
-     * The links open in the same window and in a new tab, respectively.
+     * The Dashboard link uses normal navigation; Documentation retains its external target.
+     *
+     * @since 1.0.0
      *
      * @param array<string,string> $links Array of existing action links.
      * @return array<string,string> The extended links array.
@@ -1769,11 +3054,21 @@ class dzcr_Crawler_Record {
         $settings_url = admin_url( 'admin.php?page=' . DZCR_ADMIN_SLUG );
         $docs_url     = 'https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/';
 
-        $links[] = '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings', 'crawler-record' ) . '</a>';
+        $links[] = '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Dashboard', 'crawler-record' ) . '</a>';
         $links[] = '<a href="' . esc_url( $docs_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Documentation', 'crawler-record' ) . '</a>';
 
         return $links;
     }
 }
 
-new dzcr_Crawler_Record();
+if ( class_exists( 'DZCR_Agent_Definitions', false ) && class_exists( 'DZCR_Agent_Registry', false ) && class_exists( 'DZCR_Storage', false ) && class_exists( 'DZCR_Robots_Evaluator', false ) && class_exists( 'DZCR_Admin_Presenter', false ) && class_exists( 'DZCR_Migrations', false ) ) {
+	try {
+		new dzcr_Crawler_Record();
+	} catch ( Throwable $dzcr_bootstrap_error ) {
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			@error_log( 'Crawler Record disabled for this request: ' . get_class( $dzcr_bootstrap_error ) );
+		}
+	}
+}
+}

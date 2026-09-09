@@ -1,97 +1,102 @@
 <?php
 /**
- * Uninstall cleanup for Crawler Record.
- *
- * Removes plugin options created by the plugin.
- * Optionally (disabled by default) purges per-post meta keys.
+ * Removes all database data created by Crawler Record on single-site and multisite.
  *
  * @package CrawlerRecord
+ * @since 1.0.0
  */
 
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
-    exit;
+	exit;
 }
-
-global $wpdb;
 
 /**
- * Delete all options that start with the given prefixes.
+ * Deletes options whose names begin with plugin-owned current or historical prefixes.
  *
- * @param string[] $prefixes Array of option-name prefixes to remove.
- * @return void
+ * Prefix discovery is required because crawler IDs and legacy URL hashes form part of
+ * option names. Callers provide only fixed plugin namespaces; values are escaped for
+ * LIKE queries and each discovered option is removed through the WordPress API.
+ *
+ * @since 1.0.0
+ *
+ * @param string[] $prefixes Exact option-name prefixes owned by this plugin.
  */
 function dzcr_uninstall_delete_options_by_prefixes( array $prefixes ) {
-    global $wpdb;
-
-    foreach ( $prefixes as $prefix ) {
-        // Build a LIKE pattern safely.
-        $like = $wpdb->esc_like( $prefix ) . '%';
-
-        // Fetch matching option names, then delete via delete_option() for proper caching hooks.
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $option_names = $wpdb->get_col(
-            $wpdb->prepare(
-                "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
-                $like
-            )
-        );
-
-        if ( $option_names && is_array( $option_names ) ) {
-            foreach ( $option_names as $name ) {
-                delete_option( $name );
-            }
-        }
-    }
+	global $wpdb;
+	foreach ( $prefixes as $prefix ) {
+		$like = $wpdb->esc_like( $prefix ) . '%';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $like ) );
+		foreach ( is_array( $names ) ? $names : array() as $name ) {
+			delete_option( $name );
+		}
+	}
 }
 
-// 1) Remove all known option groups created by the plugin.
-dzcr_uninstall_delete_options_by_prefixes(
-    array(
-        // Sitewide "last seen" timestamps per agent.
-        '_dzcr_site_last_',
-
-        // Last post ID per agent (used to resolve sitewide latest visit efficiently).
-        '_dzcr_last_post_',
-
-        // Latest sitewide URL record per agent.
-        'dzcr_latest_url_',
-
-        // Rolling recent page history per agent.
-        '_dzcr_recent_pages_',
-
-        // Sitewide last user-agent string per agent.
-        '_dzcr_lastua_',
-    )
-);
-
-// 2) Remove any known discrete options (if you introduced settings later).
-$dzcr_discrete_options = array(
-    'dzcr_settings',
-    'dzcr_agents_custom',
-);
-
-foreach ( $dzcr_discrete_options as $dzcr_opt ) {
-    delete_option( $dzcr_opt );
+/**
+ * Deletes post metadata whose keys begin with plugin-owned prefixes.
+ *
+ * Metadata keys are discovered in one bounded namespace query, then removed through
+ * the WordPress metadata API so persistent object caches are invalidated correctly.
+ * The plugin currently owns `_dzcr_last_seen_*` and `_dzcr_lastua_*`; reserving the
+ * complete `_dzcr_` namespace also prevents future plugin data from being orphaned.
+ *
+ * @since 1.0.0
+ *
+ * @param string[] $prefixes Exact post-meta key prefixes owned by this plugin.
+ */
+function dzcr_uninstall_delete_post_meta_by_prefixes( array $prefixes ) {
+	global $wpdb;
+	foreach ( $prefixes as $prefix ) {
+		$like = $wpdb->esc_like( $prefix ) . '%';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$keys = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $like ) );
+		foreach ( is_array( $keys ) ? $keys : array() as $key ) {
+			delete_post_meta_by_key( $key );
+		}
+	}
 }
 
-// 3) Optional: purge post meta set by the plugin (disabled by default).
-// Enable by defining DZCR_PURGE_POSTMETA true in wp-config.php OR using the filter below.
-$dzcr_purge_postmeta = ( defined( 'DZCR_PURGE_POSTMETA' ) && DZCR_PURGE_POSTMETA )
-    || apply_filters( 'dzcr_uninstall_purge_postmeta', false );
+/**
+ * Removes every current and legacy Crawler Record value for the selected site.
+ *
+ * Multisite orchestration below switches sites before invoking this function, so all
+ * WordPress option and metadata APIs operate against the correct site tables.
+ *
+ * @since 1.0.0
+ */
+function dzcr_uninstall_site_data() {
+	// These prefixes are reserved exclusively for Crawler Record. Namespace cleanup
+	// covers consolidated state, legacy records, settings, migration markers, and both
+	// database-backed halves of every historical transient.
+	dzcr_uninstall_delete_options_by_prefixes(
+		array(
+			'_dzcr_',
+			'dzcr_',
+			'_transient_dzcr_',
+			'_transient_timeout_dzcr_',
+		)
+	);
+	dzcr_uninstall_delete_post_meta_by_prefixes( array( '_dzcr_' ) );
+}
 
-if ( $dzcr_purge_postmeta ) {
-    // Delete meta keys written per post:
-    //  - _dzcr_last_seen_{agent}
-    //  - _dzcr_lastua_{agent}
-    // Done with a direct DELETE for performance; guarded by the opt-in flag above.
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-    $wpdb->query(
-        $wpdb->prepare(
-            "DELETE FROM {$wpdb->postmeta}
-             WHERE meta_key LIKE %s
-                OR meta_key LIKE %s",
-            $wpdb->esc_like( '_dzcr_last_seen_' ) . '%',
-            $wpdb->esc_like( '_dzcr_lastua_' ) . '%'
-        )
-    );
+// WordPress invokes this file once for the network. Process sites in bounded batches
+// so large networks do not load every site object into memory at the same time.
+if ( is_multisite() ) {
+	$dzcr_offset = 0;
+	$dzcr_batch_size = 100;
+	do {
+		$dzcr_site_ids = get_sites( array( 'fields' => 'ids', 'number' => $dzcr_batch_size, 'offset' => $dzcr_offset, 'orderby' => 'id', 'order' => 'ASC' ) );
+		foreach ( $dzcr_site_ids as $dzcr_site_id ) {
+			switch_to_blog( (int) $dzcr_site_id );
+			try {
+				dzcr_uninstall_site_data();
+			} finally {
+				restore_current_blog();
+			}
+		}
+		$dzcr_offset += $dzcr_batch_size;
+	} while ( count( $dzcr_site_ids ) === $dzcr_batch_size );
+} else {
+	dzcr_uninstall_site_data();
 }
