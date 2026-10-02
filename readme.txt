@@ -1,10 +1,10 @@
 === Crawler Record ===
 Contributors: dizzysoft
-Tags: googlebot, bingbot, gptbot, seo, robots
-Requires at least: 6.0
+Tags: googlebot, gptbot, seo, robots, crawling
+Requires at least: 6.4
 Tested up to: 7.1
-Requires PHP: 7.4
-Stable tag: 1.0.0
+Requires PHP: 8.2
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Crawler Record tells you the last time each of the most common search/LLM chatbots visited (Google, ChatGPT, etc) and the pages at which they looked. 
@@ -24,15 +24,17 @@ Crawler Record tells you the last time each of the most common search/LLM chatbo
 - DuckDuckGo
 - Common Crawl
 
-Administrators with `manage_options` can view this information:
+Site users with `manage_options` can view this information:
 
 - **Admin page**: a grouped list of all crawlers, with last seen time, last page, and robots.txt status for the crawler.  
 - **Recent Pages**: From the admin page, you can select a crawler and see its latest visited pages, the response status WordPress observed, and a destination when WordPress exposes one for a retained 3xx response.
 - **Crawler Activity Overview**: Review 28-day visit totals, response-code health, crawler mix, a daily activity timeline, and crawler staleness. URL reports use up to the 50 most recent recorded visits per crawler.
 - **Crawler Status Overview**: Filter the main dashboard and crawler table by crawlers that visited within 28 days, have become stale, or have never visited. The unfiltered dashboard includes the stale-crawler age distribution alongside current activity; the Stale view focuses on that distribution, latest-visit details, and Recent Pages links instead of empty or potentially misleading historical metrics.
+- **CSV Reports**: Download all retained visits from each 2xx, 3xx, or 4xx report, across pagination. Retained history is limited to up to 50 recent visits per crawler and may include visits older than 28 days. Downloaded reports may contain sensitive URL paths; share them carefully.
 - **Header Codes for User-Agents**: Did a user-agent successfully visit a page (2xx), receive a 3xx response, or land on a page that was missing or inaccessible (4xx)? Crawler Record will show you. The 3xx report includes every retained 3xx status, including 304 Not Modified; only responses with an observable redirect destination show where the request was sent.
 - **Admin Bar (front-end)**: quick-glance status for all user-agent visits.
-- **Per Page/Post**: From the edit screen on any page or post, you can see the last time each crawler visited that page. Administrators can also open the main dashboard or an individual crawler's Recent Pages report from this box.
+- **Per Page/Post**: From the edit screen on any page or post, you can see the last time each crawler visited that page. Users with Crawler Record access can also open the main dashboard or an individual crawler's Recent Pages report from this box.
+- **Monthly Report by Email**: Designate which admin users recieve a monthly email update.
 
 **Robots-aware:** The plugin checks your **robots.txt** and evaluates Allow/Disallow rules for a given path. WordPress's “Discourage search engines” preference is reported separately because it asks compliant search engines to avoid indexing.
 
@@ -52,7 +54,8 @@ Learn [**how to use this plugin**](https://www.dizzysoft.com/crawler-record-plug
 * Concurrent requests matching the same crawler are not coordinated. One database write may replace another, causing a visit to be absent from recent history or daily totals, or causing the latest-visit fields to reflect whichever write finished last. Dashboard totals are therefore approximate retained activity rather than an exact raw access log because of throttling, retention limits, and possible concurrent writes.
 * Response codes are available only for requests that reach WordPress. Responses served earlier by a CDN, web server, static cache, or security layer are outside the plugin's visibility.
 * The 3xx report includes all retained 3xx statuses, including 304 Not Modified. Redirect destinations are available only when WordPress/PHP exposes a Location header. Redirects issued before WordPress runs cannot be recorded, and a followed destination is retained as a separate visit if it reaches WordPress.
-* Stored source and redirect URLs include scheme, validated host, optional port, and path. Query strings are omitted to avoid retaining sensitive tokens, personal data, and high-cardinality tracking parameters. Reverse-proxy configuration can affect the scheme WordPress observes.
+* Stored source and redirect URLs include scheme, validated host, optional port, and path. Safe numeric WordPress routing parameters (`p`, `page_id`, and `attachment_id`) are retained; all other query parameters are omitted to avoid storing sensitive tokens, personal data, and high-cardinality tracking values. A “Parameters omitted” badge identifies affected URLs without changing their link targets. Reverse-proxy configuration can affect the scheme WordPress observes.
+* Reports treat the configured site host and its `www` or non-`www` counterpart as the same site for safe linking. The originally requested address and observed response remain unchanged, so redirects between those hosts still appear in the 3xx report. Other hosts remain unlinked.
 * URLs up to 114 characters are stored normally. URLs from 115 through 1,028 characters retain the visit with a 100-character prefix and an excessive-length marker; they are displayed with an ellipsis and are not linked. URLs longer than 1,028 characters are omitted from URL-level reports. Sitewide tracking for such requests is subject to the 30-second suppression window, while applicable per-post metadata uses its separate 10-minute throttle.
 
 == Installation ==
@@ -83,6 +86,14 @@ Several factors contribute, including your website's authority, popularity, inte
 4. The dashboard lists common crawlers from platforms such as Google, Bing, ChatGPT/OpenAI, Claude/Anthropic, and many more.
 
 == Changelog ==
+= 1.1.0 =
+
+* Added optional monthly crawler reports to selected admins.
+* Added complete CSV downloads for retained 2xx, 3xx, and 4xx visits.
+* Improved URL privacy and redirect reporting.
+* Improved dashboard, storage, and ordinary-request performance.
+* Removed references to 5xx header codes since they are not monitored.
+
 = 1.0.0 =
 
 * Added a 28-day activity overview showing crawler trends, crawler mix, response-code health, and crawlers that are recently active, stale, or not yet seen.
@@ -148,14 +159,18 @@ Several factors contribute, including your website's authority, popularity, inte
 
 == Privacy ==
 This plugin stores:
-- **Timestamps** of crawler visits (float, with microseconds)
-- **Exact matched crawler user-agent strings**, bounded to 512 characters
+- **Timestamps** of crawler visits
+- **Exact matched crawler user-agent strings**
 - **Last URL** and a bounded 50-visit recent history per crawler
 - **Final HTTP response status** observable by WordPress for recent crawler visits
 - **Observable redirect destination**, when PHP exposes one for a retained 3xx response other than 304 Not Modified
 - **Last post ID** per crawler (for admin performance)
 
-Stored source and redirect URLs omit query strings. Incoming hosts are validated and used only for reporting; they are never used for redirects, filesystem access, or outbound requests. Existing URL length limits apply independently to redirect sources and destinations.
+Stored source and redirect URLs retain only the safe numeric WordPress routing parameters `p`, `page_id`, and `attachment_id`. All other query parameters and all fragments are omitted. Newly recorded URLs with omitted parameters are identified by a “Parameters omitted” badge; the badge is not part of the stored or linked URL. Incoming hosts are validated and used only for reporting; they are never used for redirects, filesystem access, or outbound requests. Existing URL length limits apply independently to redirect sources and destinations.
+
+Optional monthly email reporting additionally stores selected WordPress user IDs and their account email addresses for consent validation, hashed confirmation tokens, short-lived per-user invitation cooldowns, and bounded delivery state. These options are non-autoloaded and isolated per site on multisite. Reports calculate current values from the same bounded data used by the dashboard and retain no month-to-month report history. A failed delivery temporarily stores its bounded report payload for one retry.
+
+Only explicitly selected users receive confirmation invitations; reports require their confirmation. Emails leave the site through its configured WordPress email transport and provider, not an analytics service. Confirmation and unsubscribe endpoints are public bearer-link pages exposing no report data. The email provider and recipients can access or forward email contents.
 
 The plugin stores requests matching configured crawler patterns, but user-agent strings can be spoofed. It performs no IP verification and transmits no data to third parties.
 

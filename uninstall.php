@@ -66,6 +66,11 @@ function dzcr_uninstall_delete_post_meta_by_prefixes( array $prefixes ) {
  * @since 1.0.0
  */
 function dzcr_uninstall_site_data() {
+	// Cron events live in WordPress's shared cron option rather than the plugin's
+	// option namespace, so they must be removed explicitly before site data is deleted.
+	wp_clear_scheduled_hook( 'dzcr_monthly_email_send' );
+	wp_clear_scheduled_hook( 'dzcr_monthly_email_retry' );
+
 	// These prefixes are reserved exclusively for Crawler Record. Namespace cleanup
 	// covers consolidated state, legacy records, settings, migration markers, and both
 	// database-backed halves of every historical transient.

@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: Crawler Record 1.0.0\n"
+"Project-Id-Version: Crawler Record 1.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-09 11:07-0400\n"
+"POT-Creation-Date: 2026-09-28 15:42-0400\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,1026 +17,109 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: crawler-record.php:1144 crawler-record.php:1359 crawler-record.php:1360
-#: crawler-record.php:1377 crawler-record.php:1440
-msgid "Crawler Record"
-msgstr ""
-
-#: crawler-record.php:1165
-msgid "You do not have permission to view this data."
-msgstr ""
-
-#: crawler-record.php:1212
-msgid ""
-"Latest recorded request to this content matching each tracked crawler user-"
-"agent. robots.txt status evaluates this URL path without making an external "
-"request."
-msgstr ""
-
-#: crawler-record.php:1215
-msgid "View Crawler Record dashboard"
-msgstr ""
-
-#: crawler-record.php:1219
-msgid "Crawler visits and robots.txt status for this content"
-msgstr ""
-
-#: crawler-record.php:1221 crawler-record.php:1242
-msgid "Agent"
-msgstr ""
-
-#: crawler-record.php:1222 crawler-record.php:1243 crawler-record.php:1485
-#: crawler-record.php:1521 crawler-record.php:1524
-msgid "Last Seen"
-msgstr ""
-
-#: crawler-record.php:1223 crawler-record.php:1244 crawler-record.php:1488
-#: crawler-record.php:1533 crawler-record.php:2431
-msgid "robots.txt status"
-msgstr ""
-
-#: crawler-record.php:1236 crawler-record.php:1512
-msgid "Last UA string"
-msgstr ""
-
-#: crawler-record.php:1378 crawler-record.php:3057
-msgid "Dashboard"
-msgstr ""
-
-#: crawler-record.php:1385 crawler-record.php:1750
-msgid "Successful crawler visits (2xx)"
-msgstr ""
-
-#: crawler-record.php:1386
-msgid "Successful visits (2xx)"
-msgstr ""
-
-#: crawler-record.php:1393 crawler-record.php:1751
-msgid "Redirected crawler visits (3xx)"
-msgstr ""
-
-#: crawler-record.php:1394
-msgid "Redirected visits (3xx)"
-msgstr ""
-
-#: crawler-record.php:1401 crawler-record.php:1752
-msgid "Crawler request errors (4xx)"
-msgstr ""
-
-#: crawler-record.php:1402 crawler-record.php:2097
-msgid "Request errors (4xx)"
-msgstr ""
-
-#: crawler-record.php:1420 crawler-record.php:1421 crawler-record.php:2377
-#: crawler-record.php:2385
-msgid "Crawler Recent Pages"
-msgstr ""
-
-#: crawler-record.php:1438 crawler-record.php:1746 crawler-record.php:2367
-msgid "You do not have sufficient permissions to access this page."
-msgstr ""
-
-#: crawler-record.php:1459
-msgid ""
-"See when known search-engine and AI crawlers visit your site, which pages "
-"they request, and how your site responds. Use this dashboard to understand "
-"recent crawler activity and spot redirects or missing pages that may need "
-"attention."
-msgstr ""
-
-#: crawler-record.php:1460
-msgid "Select an activity group below to filter the charts and crawler list."
-msgstr ""
-
-#. translators: %s: link to the plugin usage guide on the developer website.
-#: crawler-record.php:1463
+#. translators: 1: inviting administrator display name, 2: administrator email, 3: website name.
+#: includes/class-dzcr-monthly-email.php:702
 #, php-format
-msgid "Learn %s."
-msgstr ""
-
-#: crawler-record.php:1464
-msgid "how to use this plugin"
-msgstr ""
-
-#: crawler-record.php:1481
-msgid "Crawler visits, latest response, and robots.txt status by crawler"
-msgstr ""
-
-#: crawler-record.php:1484 crawler-record.php:1518 crawler-record.php:1840
-msgid "Crawler"
-msgstr ""
-
-#: crawler-record.php:1486 crawler-record.php:1522 crawler-record.php:1525
-msgid "Last Page"
-msgstr ""
-
-#: crawler-record.php:1487 crawler-record.php:1529 crawler-record.php:1531
-#: crawler-record.php:1843
-msgid "HTTP Status"
-msgstr ""
-
-#: crawler-record.php:1489 crawler-record.php:1535 crawler-record.php:1537
-msgid "Recent Pages"
-msgstr ""
-
-#: crawler-record.php:1537
-msgid "View Recent Pages"
-msgstr ""
-
-#: crawler-record.php:1545 crawler-record.php:1885 crawler-record.php:1890
-#: crawler-record.php:1895
-msgid "About this data"
-msgstr ""
-
-#: crawler-record.php:1546
 msgid ""
-"Crawler Record begins collecting information when the plugin is activated, "
-"so earlier visits are not included. Some crawlers visit infrequently and may "
-"take days or weeks to appear. Crawler names are based on the identification "
-"supplied with each request and are not independently verified. Requests "
-"handled before WordPress loads may not be recorded."
+"%1$s (%2$s) invited you to receive a monthly Crawler Record report for %3$s."
 msgstr ""
 
-#: crawler-record.php:1548
-msgid "Plugin version"
-msgstr ""
-
-#: crawler-record.php:1795
-msgid "About redirected crawler visits"
-msgstr ""
-
-#: crawler-record.php:1796
-msgid "About crawler request errors"
-msgstr ""
-
-#: crawler-record.php:1796
-msgid "About successful crawler visits"
-msgstr ""
-
-#: crawler-record.php:1800
-msgid ""
-"These are requests that your site completed successfully. A 2xx response "
-"usually means the crawler was able to reach the requested page, post, or "
-"file as intended."
-msgstr ""
-
-#: crawler-record.php:1801
-msgid ""
-"Successful visits show that crawlers can access and read these pages on your "
-"site. This is normally a positive result and usually does not require any "
-"action."
-msgstr ""
-
-#: crawler-record.php:1801 crawler-record.php:1805 crawler-record.php:1809
-msgid "Why it matters:"
-msgstr ""
-
-#: crawler-record.php:1802
-msgid ""
-"Review this report to confirm that crawlers are reaching the content you "
-"expect. If an important page is missing, check whether the crawler has "
-"visited recently and whether your robots.txt rules allow access."
-msgstr ""
-
-#: crawler-record.php:1802 crawler-record.php:1806 crawler-record.php:1810
-msgid "What to do:"
-msgstr ""
-
-#: crawler-record.php:1804
-msgid ""
-"These requests were sent to a different URL instead of being served at the "
-"original address. A 3xx response tells the crawler that the requested page "
-"or file has moved or should be reached somewhere else."
-msgstr ""
-
-#: crawler-record.php:1805
-msgid ""
-"Redirects are often intentional, especially after a page moves or a URL "
-"changes. Outdated links, incorrect destinations, or chains of several "
-"redirects can make it harder for crawlers to reach the final page "
-"efficiently."
-msgstr ""
-
-#: crawler-record.php:1806
-msgid ""
-"Review the most frequently redirected URLs and, when available, their "
-"destinations. Confirm that each crawler is being sent to the page you "
-"expect. If a redirect is intentional and reaches the correct page, no action "
-"is needed. If it looks unexpected, use the requested URL and destination as "
-"a starting point for further investigation."
-msgstr ""
-
-#: crawler-record.php:1808
-msgid ""
-"These requests did not return the page or file the crawler requested. A 4xx "
-"response commonly means the URL was not found, access was denied, or the "
-"request could not be accepted."
-msgstr ""
-
-#: crawler-record.php:1809
-msgid ""
-"Crawlers cannot read content at a URL that returns a 4xx response. Some of "
-"these responses are expected—for example, when a crawler requests an invalid "
-"URL or content that was intentionally removed. They deserve attention when "
-"the requested page should be available or the same unsuccessful URL appears "
-"repeatedly."
-msgstr ""
-
-#: crawler-record.php:1810
-msgid ""
-"Review the most frequently requested URLs and the response shown for each "
-"one. If a page should still be available, open the URL to confirm the "
-"problem and then correct the URL or restore the page. If the page has "
-"permanently moved or been replaced, add a 301 redirect to the most relevant "
-"working page. If the page was intentionally removed or access was "
-"intentionally blocked, no action may be needed."
-msgstr ""
-
-#: crawler-record.php:1813
-msgid ""
-"Each row is a historical observation of one retained request. The same URL "
-"can appear in more than one report if the site returned different responses "
-"at different times."
-msgstr ""
-
-#: crawler-record.php:1819
-msgid ""
-"No successful crawler visits have been recorded in the available data yet."
-msgstr ""
-
-#: crawler-record.php:1821
-msgid ""
-"No redirected crawler visits have been recorded in the available data yet."
-msgstr ""
-
-#: crawler-record.php:1822
-msgid ""
-"No unsuccessful crawler visits with a 4xx response have been recorded in the "
-"available data yet."
-msgstr ""
-
-#. translators: %s: date of the first recorded crawler visit.
-#: crawler-record.php:1826
+#. translators: 1: report month and year, 2: site name.
+#: includes/class-dzcr-monthly-report.php:115
 #, php-format
-msgid "No successful crawler visits have been recorded since %s."
-msgstr ""
-
-#. translators: %s: date of the first recorded crawler visit.
-#: crawler-record.php:1829
-#, php-format
-msgid "No redirected crawler visits have been recorded since %s."
-msgstr ""
-
-#. translators: %s: date of the first recorded crawler visit.
-#: crawler-record.php:1832
-#, php-format
-msgid "No crawler visits with a 4xx response have been recorded since %s."
-msgstr ""
-
-#: crawler-record.php:1840
-msgid "User-Agent"
-msgstr ""
-
-#: crawler-record.php:1841
-msgid "Timestamp"
-msgstr ""
-
-#: crawler-record.php:1841
-msgid "Visit time"
-msgstr ""
-
-#: crawler-record.php:1842
-msgid "Requested URL"
-msgstr ""
-
-#: crawler-record.php:1842
-msgid "Requested URL and destination"
-msgstr ""
-
-#: crawler-record.php:1842 crawler-record.php:2133
-msgid "URL"
-msgstr ""
-
-#: crawler-record.php:1843
-msgid "Response"
-msgstr ""
-
-#: crawler-record.php:1874
-msgid "&laquo; Previous"
-msgstr ""
-
-#: crawler-record.php:1875
-msgid "Next &raquo;"
-msgstr ""
-
-#: crawler-record.php:1880
-msgid "Report pagination"
-msgstr ""
-
-#: crawler-record.php:1886
-msgid ""
-"Charts include successful visits recorded during the last 28 days. The URL "
-"summary and request table use up to 50 of the latest recorded visits for "
-"each crawler, so they may include older visits and may not represent every "
-"successful request."
-msgstr ""
-
-#: crawler-record.php:1891
-msgid ""
-"Charts include redirected visits recorded during the last 28 days. The URL "
-"summary and request table use up to 50 of the latest recorded visits for "
-"each crawler, so they may include older visits and may not represent every "
-"redirect. A redirect destination is shown only when WordPress makes it "
-"available to the plugin."
-msgstr ""
-
-#: crawler-record.php:1896
-msgid ""
-"Charts include 4xx responses recorded during the last 28 days. The URL "
-"summary and request table use up to 50 of the latest recorded visits for "
-"each crawler, so they may include older visits and may not represent every "
-"unsuccessful request. This report shows which URLs returned a 4xx response, "
-"but it cannot determine where a crawler discovered each URL."
-msgstr ""
-
-#: crawler-record.php:1966
-msgid "Crawler Activity Overview"
-msgstr ""
-
-#: crawler-record.php:1966 crawler-record.php:2033
-msgid "Crawler Activity — last 28 days"
-msgstr ""
-
-#: crawler-record.php:1967
-msgid "Crawl Activity — last 28 days"
-msgstr ""
-
-#: crawler-record.php:1968
-msgid "Response codes — last 28 days"
-msgstr ""
-
-#: crawler-record.php:1969
-msgid "Most frequent URLs in latest recorded visits"
-msgstr ""
-
-#: crawler-record.php:1970
-msgid "Crawl activity since first recorded visit"
-msgstr ""
-
-#: crawler-record.php:1972
-msgid "Successful crawler visits"
-msgstr ""
-
-#: crawler-record.php:1973
-msgid "Successful visits — last 28 days"
-msgstr ""
-
-#: crawler-record.php:1974
-msgid "Successful response details"
-msgstr ""
-
-#: crawler-record.php:1975
-msgid "Most frequently reached URLs"
-msgstr ""
-
-#: crawler-record.php:1976
-msgid "Successful visits since first recorded visit"
-msgstr ""
-
-#: crawler-record.php:1978
-msgid "Redirected crawler visits"
-msgstr ""
-
-#: crawler-record.php:1979
-msgid "Redirected visits — last 28 days"
-msgstr ""
-
-#: crawler-record.php:1980
-msgid "Redirect response details"
-msgstr ""
-
-#: crawler-record.php:1981
-msgid "Most frequently redirected URLs"
-msgstr ""
-
-#: crawler-record.php:1982
-msgid "Redirected visits since first recorded visit"
-msgstr ""
-
-#: crawler-record.php:1984
-msgid "Unsuccessful crawler visits"
-msgstr ""
-
-#: crawler-record.php:1985
-msgid "Unsuccessful visits — last 28 days"
-msgstr ""
-
-#: crawler-record.php:1986
-msgid "Response details"
-msgstr ""
-
-#: crawler-record.php:1987
-msgid "Most frequently unavailable URLs"
-msgstr ""
-
-#: crawler-record.php:1988
-msgid "Unsuccessful visits since first recorded visit"
-msgstr ""
-
-#: crawler-record.php:1994
-msgid ""
-"Visit and response totals cover the last 28 days. URL statistics and the "
-"Recent Pages table use up to 50 latest recorded visits and may include older "
-"records. Responses served before WordPress runs are not recorded."
-msgstr ""
-
-#: crawler-record.php:1998
-msgid ""
-"Charts summarize matching responses from the last 28 days. The most-frequent "
-"URL list and request table are based on up to 50 latest recorded visits per "
-"crawler. Responses served before WordPress runs are not recorded."
-msgstr ""
-
-#: crawler-record.php:2010
-msgid "No crawler visits match this filter."
-msgstr ""
-
-#: crawler-record.php:2011
-msgid ""
-"No crawler activity has been recorded yet. This chart will begin with the "
-"first recorded visit."
-msgstr ""
-
-#: crawler-record.php:2012 includes/class-dzcr-admin-presenter.php:73
-msgid "Not recorded"
-msgstr ""
-
-#: crawler-record.php:2013 crawler-record.php:2747
-msgid "Long address — shortened and not linked"
-msgstr ""
-
-#: crawler-record.php:2014 crawler-record.php:2752
-msgid "Different site address — not linked"
-msgstr ""
-
-#: crawler-record.php:2017
-msgid "Response-code distribution for crawler visits during the last 28 days"
-msgstr ""
-
-#: crawler-record.php:2018
-msgid ""
-"Latest response-code distribution, with one response counted for each "
-"recently active crawler"
-msgstr ""
-
-#: crawler-record.php:2019
-msgid ""
-"Latest response-code distribution, with one response counted for each "
-"crawler not seen recently"
-msgstr ""
-
-#: crawler-record.php:2020
-msgid "Crawler visits per day during the last 28 days"
-msgstr ""
-
-#: crawler-record.php:2021
-msgid "responses"
-msgstr ""
-
-#: crawler-record.php:2022
-msgid "crawlers"
-msgstr ""
-
-#: crawler-record.php:2023
-msgid "crawler visit"
-msgstr ""
-
-#: crawler-record.php:2024
-msgid "crawler visits"
+msgid "%1$s Crawler Report — %2$s"
 msgstr ""
 
 #. translators: 1: selected crawler visit-status filter; 2: number of visible crawler rows.
-#: crawler-record.php:2026
+#: crawler-record.php:2565
 #, php-format
 msgid "%1$s selected; %2$d crawler rows shown."
 msgstr ""
 
-#: crawler-record.php:2027 crawler-record.php:2959
+#. translators: %s: report month and year.
+#: includes/class-dzcr-monthly-report.php:211
+#, php-format
+msgid "%s Crawler Report"
+msgstr ""
+
+#: crawler-record.php:2406
+msgid "&laquo; Previous"
+msgstr ""
+
+#: crawler-record.php:2585 includes/class-dzcr-monthly-report.php:242
+msgid "181–365 days"
+msgstr ""
+
+#: crawler-record.php:2582 includes/class-dzcr-monthly-report.php:239
+msgid "29–60 days"
+msgstr ""
+
+#: crawler-record.php:2583 includes/class-dzcr-monthly-report.php:240
+msgid "61–90 days"
+msgstr ""
+
+#: crawler-record.php:2584 includes/class-dzcr-monthly-report.php:241
+msgid "91–180 days"
+msgstr ""
+
+#: crawler-record.php:2315
+msgid "About crawler request errors"
+msgstr ""
+
+#: crawler-record.php:2314
+msgid "About redirected crawler visits"
+msgstr ""
+
+#: crawler-record.php:2315
+msgid "About successful crawler visits"
+msgstr ""
+
+#: crawler-record.php:1825 crawler-record.php:2420 crawler-record.php:2425
+#: crawler-record.php:2430
+msgid "About this data"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:364
+msgid "Accepted for sending"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:370
+msgid "Actions"
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:230
+msgid "Active"
+msgstr ""
+
+#: crawler-record.php:2234 crawler-record.php:3375
+msgid "Address is too long- destination not shown."
+msgstr ""
+
+#: crawler-record.php:3576
+msgid "Address not shown because it is unusually long"
+msgstr ""
+
+#: crawler-record.php:1489 crawler-record.php:1510
+msgid "Agent"
+msgstr ""
+
+#: crawler-record.php:2566 crawler-record.php:3536
 msgid "All crawlers"
 msgstr ""
 
-#: crawler-record.php:2028 crawler-record.php:2074
-msgid ""
-"Showing crawler visits and response codes from the last 28 days, plus the "
-"current age distribution of crawlers whose latest recorded visit is older "
-"than 28 days."
-msgstr ""
-
-#: crawler-record.php:2029
-msgid ""
-"Showing activity from the last 28 days for recently active crawlers. The "
-"response chart counts each crawler once using its latest recorded response."
-msgstr ""
-
-#: crawler-record.php:2030
-msgid ""
-"Showing crawlers that have not been recorded in more than 28 days. The "
-"charts group them by time since their latest visit and count each crawler "
-"once using its latest recorded response."
-msgstr ""
-
-#: crawler-record.php:2031
-msgid ""
-"No visits from these crawlers have been recorded since tracking began. This "
-"can be normal, especially for crawlers that visit infrequently."
-msgstr ""
-
-#: crawler-record.php:2032
-msgid "Crawlers not seen recently"
-msgstr ""
-
-#: crawler-record.php:2034
-msgid "Crawlers with no visits recorded yet"
-msgstr ""
-
-#: crawler-record.php:2036
-msgid "Latest response by recently active crawler"
-msgstr ""
-
-#: crawler-record.php:2037
-msgid "Latest response by crawler not seen recently"
-msgstr ""
-
-#: crawler-record.php:2038
+#: crawler-record.php:2577
 msgid ""
 "All crawlers with recorded visits have been seen within the last 28 days."
 msgstr ""
 
-#: crawler-record.php:2039 crawler-record.php:2127
-msgid "Crawlers not seen recently — time since latest visit"
-msgstr ""
-
-#: crawler-record.php:2040
-msgid "Crawl Activity"
-msgstr ""
-
-#: crawler-record.php:2041
-msgid "No visits from these crawlers have been recorded since tracking began."
-msgstr ""
-
-#: crawler-record.php:2043
-msgid "29–60 days"
-msgstr ""
-
-#: crawler-record.php:2044
-msgid "61–90 days"
-msgstr ""
-
-#: crawler-record.php:2045
-msgid "91–180 days"
-msgstr ""
-
-#: crawler-record.php:2046
-msgid "181–365 days"
-msgstr ""
-
-#: crawler-record.php:2047
-msgid "More than one year"
-msgstr ""
-
-#. translators: %s: date of the first recorded crawler visit.
-#: crawler-record.php:2079
-#, php-format
-msgid "Showing activity since the first recorded crawler visit on %s."
-msgstr ""
-
-#. translators: %s: date of the first recorded crawler visit.
-#: crawler-record.php:2088
-#, php-format
-msgid "Since %s"
-msgstr ""
-
-#: crawler-record.php:2090
-msgid "In the last 28 days"
-msgstr ""
-
-#: crawler-record.php:2093
-msgid "Crawler visits"
-msgstr ""
-
-#: crawler-record.php:2094
-msgid "In the latest recorded visits"
-msgstr ""
-
-#: crawler-record.php:2094
-msgid "Unique URLs"
-msgstr ""
-
-#: crawler-record.php:2095
-msgid "Success (2xx)"
-msgstr ""
-
-#: crawler-record.php:2096
-msgid "Redirects (3xx)"
-msgstr ""
-
-#: crawler-record.php:2123
-msgid "Crawler mix — last 28 days"
-msgstr ""
-
-#: crawler-record.php:2133
-msgid "Visits"
-msgstr ""
-
-#: crawler-record.php:2374
-msgid "Back to Crawler Record"
-msgstr ""
-
-#: crawler-record.php:2378
-msgid "The requested crawler could not be found."
-msgstr ""
-
-#: crawler-record.php:2386
-msgid ""
-"The recent-pages link is invalid or has expired. Please return to the main "
-"Crawler Record page and try again."
-msgstr ""
-
-#: crawler-record.php:2400
-msgid "Read the official crawler documentation"
-msgstr ""
-
-#: crawler-record.php:2407
-msgid ""
-"This crawler has no recorded activity in the last 28 days. Its older "
-"recorded visits remain available in the Recent Pages table below."
-msgstr ""
-
-#: crawler-record.php:2430
-msgid "No visits have been recorded yet for this crawler."
-msgstr ""
-
-#: crawler-record.php:2437
-msgid ""
-"Up to 50 of this crawler’s latest recorded frontend visits, shown from "
-"newest to oldest."
-msgstr ""
-
-#: crawler-record.php:2439
-msgid "Latest recorded visits from this crawler, newest first"
-msgstr ""
-
-#: crawler-record.php:2441 crawler-record.php:2448
-msgid "Visited"
-msgstr ""
-
-#: crawler-record.php:2442 crawler-record.php:2449
-msgid "Status"
-msgstr ""
-
-#: crawler-record.php:2443 crawler-record.php:2450
-msgid "Page"
-msgstr ""
-
-#: crawler-record.php:2487
-msgid "WordPress is discouraging search engines from indexing this site."
-msgstr ""
-
-#. translators: %s: URL to the WordPress Reading settings page.
-#: crawler-record.php:2490
-#, php-format
-msgid ""
-"This preference asks compliant search engines not to index the site; it is "
-"not access control and does not guarantee that crawlers are blocked. The "
-"robots.txt status below is evaluated separately. Change the preference in <a "
-"href=\"%s\">Settings > Reading</a>."
-msgstr ""
-
-#: crawler-record.php:2554
-msgid "Physical /robots.txt"
-msgstr ""
-
-#: crawler-record.php:2572
-msgid "WordPress virtual robots.txt"
-msgstr ""
-
-#: crawler-record.php:2596
-msgid ""
-"Perplexity documents that Perplexity-User is user-triggered and generally "
-"ignores robots.txt."
-msgstr ""
-
-#: crawler-record.php:2607
-msgid ""
-"OpenAI documents that ChatGPT-User is user-triggered and robots.txt rules "
-"may not apply."
-msgstr ""
-
-#: crawler-record.php:2620 crawler-record.php:2624
-msgid ""
-"Google documents that this user-triggered agent generally ignores robots.txt."
-msgstr ""
-
-#: crawler-record.php:2630 crawler-record.php:2634
-msgid "Meta documents that this user-requested crawler may bypass robots.txt."
-msgstr ""
-
-#: crawler-record.php:2638
-msgid ""
-"Amazon documents that Amzn-User is user-triggered and may not follow all "
-"robots.txt directives."
-msgstr ""
-
-#: crawler-record.php:2651
-msgid "Could not generate robots.txt locally"
-msgstr ""
-
-#: crawler-record.php:2661
-msgid "Robots evaluation could not be completed."
-msgstr ""
-
-#: crawler-record.php:2663 crawler-record.php:2707
-msgid "Unknown"
-msgstr ""
-
-#: crawler-record.php:2668
-msgid "No matching rule; allowed by default"
-msgstr ""
-
-#: crawler-record.php:2695
+#: crawler-record.php:3244
 msgid "Allowed"
 msgstr ""
 
-#: crawler-record.php:2697
-msgid "Blocked"
-msgstr ""
-
-#: crawler-record.php:2699
-msgid "N/A"
-msgstr ""
-
-#: crawler-record.php:2701
-msgid "this user-triggered agent"
-msgstr ""
-
-#: crawler-record.php:2709
-msgid "Source"
-msgstr ""
-
-#: crawler-record.php:2710
-msgid "Matched group"
-msgstr ""
-
-#: crawler-record.php:2711
-msgid "Rule"
-msgstr ""
-
-#: crawler-record.php:2712
-msgid "Details"
-msgstr ""
-
-#: crawler-record.php:2756
-msgid "Leads to another site — opens in a new tab"
-msgstr ""
-
-#: crawler-record.php:2801
-msgid "Address is too long- destination not shown."
-msgstr ""
-
-#: crawler-record.php:2806
-msgid "Redirect Destination."
-msgstr ""
-
-#: crawler-record.php:2820
-msgid "Redirects to:"
-msgstr ""
-
-#: crawler-record.php:2931
-msgid "Recently active"
-msgstr ""
-
-#: crawler-record.php:2931
-msgid "Recorded within the last 28 days"
-msgstr ""
-
-#: crawler-record.php:2932
-msgid "Last recorded more than 28 days ago"
-msgstr ""
-
-#: crawler-record.php:2932
-msgid "Not seen recently"
-msgstr ""
-
-#: crawler-record.php:2933 crawler-record.php:2974
-msgid "No visits recorded yet"
-msgstr ""
-
-#: crawler-record.php:2933
-msgid "Not recorded since tracking began"
-msgstr ""
-
-#: crawler-record.php:2948
-msgid "When crawlers last visited"
-msgstr ""
-
-#: crawler-record.php:2949
+#: crawler-record.php:3187
 msgid ""
-"This overview groups crawlers by when they were last recorded on your site. "
-"Select a group to explore its activity and view the matching crawlers below."
-msgstr ""
-
-#: crawler-record.php:2959
-msgid "Show all crawlers"
-msgstr ""
-
-#: crawler-record.php:2972
-msgid "Last seen status key"
-msgstr ""
-
-#: crawler-record.php:2973
-msgid "Last seen:"
-msgstr ""
-
-#: crawler-record.php:2975
-msgid "Last visit over 28 days ago"
-msgstr ""
-
-#: crawler-record.php:2976
-msgid "Visited within the last 28 days"
-msgstr ""
-
-#: crawler-record.php:2999
-msgid "Address not shown because it is unusually long"
-msgstr ""
-
-#: crawler-record.php:3058
-msgid "Documentation"
-msgstr ""
-
-#: includes/class-dzcr-admin-presenter.php:33
-#: includes/class-dzcr-admin-presenter.php:54
-msgid "Not Yet"
-msgstr ""
-
-#: includes/class-dzcr-admin-presenter.php:36
-#: includes/class-dzcr-admin-presenter.php:57
-msgid "ago"
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:41
-msgid ""
-"Google uses this smartphone crawler to discover and render pages for Google "
-"Search and related search features. It represents the mobile device view "
-"used by Google’s mobile-first indexing systems."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:49
-msgid ""
-"Google uses this desktop crawler to discover and render pages for Google "
-"Search and related search features. It requests the site as a desktop "
-"browser, distinguishing it from the smartphone variant."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:57
-msgid ""
-"This is a rarely used short user-agent form of Googlebot. It serves the same "
-"Google Search crawling and indexing purpose as other Googlebot variants, but "
-"does not include a browser-style wrapper."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:65
-msgid ""
-"This is a rarely used Mozilla-compatible form of Googlebot. It serves the "
-"same Google Search crawling and indexing purpose as other Googlebot "
-"variants, but uses an older browser-style identity."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:73
-msgid ""
-"Google-hosted agents use this mobile user-agent to navigate the web and "
-"perform actions requested by a user. It is user-triggered rather than an "
-"automatic Google Search indexing crawler."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:83
-msgid ""
-"Google-hosted agents use this desktop user-agent to navigate the web and "
-"perform actions requested by a user. It is user-triggered rather than an "
-"automatic Google Search indexing crawler."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:93
-msgid ""
-"Google-Extended is a robots.txt control token, not a page-fetching crawler. "
-"Publishers use it to manage whether Google-crawled content may support "
-"Gemini model training and grounding without affecting Google Search "
-"inclusion."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:108
-msgid ""
-"Microsoft uses this mobile crawler to discover and render pages for Bing "
-"search services. It identifies as a mobile browser so site owners can "
-"distinguish mobile rendering from Bingbot’s desktop requests."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:116
-msgid ""
-"Microsoft uses this desktop crawler to discover and render pages for Bing "
-"search services. It requests the desktop version of a site and is distinct "
-"from Bingbot’s mobile browser identity."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:129
-msgid ""
-"OpenAI uses OAI-SearchBot to discover and surface websites in ChatGPT search "
-"results. Its search role is separate from GPTBot’s potential model-training "
-"use and from user-triggered ChatGPT-User requests."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:136
-msgid ""
-"OpenAI uses ChatGPT-User when a person’s action in ChatGPT or a custom GPT "
-"causes a page to be fetched. It is not an automatic web crawler and does not "
-"control inclusion in ChatGPT search."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:144
-msgid ""
-"OpenAI uses GPTBot to crawl content that may help make its generative AI "
-"foundation models more useful and safe. This training-oriented role is "
-"separate from ChatGPT search indexing and user-requested fetches."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:157
-msgid ""
-"Anthropic uses ClaudeBot to collect web content that may contribute to "
-"improving the utility and safety of its generative AI models. It is distinct "
-"from Claude search indexing and user-requested page retrieval."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:163
-msgid ""
-"Anthropic uses Claude-User when an individual’s request causes Claude to "
-"access a website. It supports user-directed answers rather than model "
-"training or automatic search indexing."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:170
-msgid ""
-"Anthropic uses Claude-SearchBot to index and analyze web content so Claude’s "
-"search responses can be more relevant and accurate. It is separate from "
-"training-oriented ClaudeBot and user-triggered Claude-User."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:182
-msgid ""
-"Perplexity uses PerplexityBot to discover websites that can be surfaced and "
-"linked in its search results. It is not used to collect content for training "
-"AI foundation models."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:188
-msgid ""
-"Perplexity uses this agent when a user’s question prompts a live page fetch "
-"for an accurate, linked answer. It is not an automatic search crawler or an "
-"AI model-training crawler."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:201
-msgid ""
-"Meta uses this crawler to collect public web content for purposes that "
-"include improving and training its AI models and related products. It is "
-"distinct from search indexing and user-triggered fetching."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:207
-msgid ""
-"Meta uses this agent to fetch an individual page when a person requests or "
-"interacts with its content through a Meta product. It is user-triggered "
-"rather than a continuous indexing or model-training crawler."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:214
-msgid ""
-"Meta uses this crawler to index public web content for search and discovery "
-"experiences in Meta products. Its search-indexing role is separate from AI "
-"training by Meta-ExternalAgent and user-requested fetching."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:226
-msgid ""
-"Apple uses Applebot to crawl and index the web for search experiences across "
-"Spotlight, Siri, Safari, and other Apple features. Crawled data may also "
-"support current information and Apple model development."
-msgstr ""
-
-#: includes/class-dzcr-agent-definitions.php:235
-msgid ""
-"Applebot-Extended is a robots.txt control token, not a page-fetching "
-"crawler. It lets publishers control whether Applebot-collected content may "
-"train Apple’s generative foundation models without removing that content "
-"from Apple search results."
+"Amazon documents that Amzn-User is user-triggered and may not follow all "
+"robots.txt directives."
 msgstr ""
 
 #: includes/class-dzcr-agent-definitions.php:249
@@ -1061,11 +144,282 @@ msgid ""
 "crawling for generative AI model training."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:274
+#: includes/class-dzcr-agent-definitions.php:170
 msgid ""
-"DuckDuckGo uses DuckDuckBot to build and maintain its own indexes in support "
-"of private search results. It is the general search crawler, distinct from "
-"the crawler dedicated to AI-assisted answers."
+"Anthropic uses Claude-SearchBot to index and analyze web content so Claude’s "
+"search responses can be more relevant and accurate. It is separate from "
+"training-oriented ClaudeBot and user-triggered Claude-User."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:163
+msgid ""
+"Anthropic uses Claude-User when an individual’s request causes Claude to "
+"access a website. It supports user-directed answers rather than model "
+"training or automatic search indexing."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:157
+msgid ""
+"Anthropic uses ClaudeBot to collect web content that may contribute to "
+"improving the utility and safety of its generative AI models. It is distinct "
+"from Claude search indexing and user-requested page retrieval."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:226
+msgid ""
+"Apple uses Applebot to crawl and index the web for search experiences across "
+"Spotlight, Siri, Safari, and other Apple features. Crawled data may also "
+"support current information and Apple model development."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:235
+msgid ""
+"Applebot-Extended is a robots.txt control token, not a page-fetching "
+"crawler. It lets publishers control whether Applebot-collected content may "
+"train Apple’s generative foundation models without removing that content "
+"from Apple search results."
+msgstr ""
+
+#. translators: %s: site-formatted report generation date.
+#: includes/class-dzcr-monthly-report.php:229
+#, php-format
+msgid "As of %s"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:396
+msgid "Awaiting confirmation"
+msgstr ""
+
+#: crawler-record.php:2923
+msgid "Back to Crawler Record"
+msgstr ""
+
+#: crawler-record.php:3246
+msgid "Blocked"
+msgstr ""
+
+#: crawler-record.php:2431
+msgid ""
+"Charts include 4xx responses recorded during the last 28 days. The URL "
+"summary and request table use up to 50 of the latest recorded visits for "
+"each crawler, so they may include older visits and may not represent every "
+"unsuccessful request. This report shows which URLs returned a 4xx response, "
+"but it cannot determine where a crawler discovered each URL."
+msgstr ""
+
+#: crawler-record.php:2426
+msgid ""
+"Charts include redirected visits recorded during the last 28 days. The URL "
+"summary and request table use up to 50 of the latest recorded visits for "
+"each crawler, so they may include older visits and may not represent every "
+"redirect. A redirect destination is shown only when WordPress makes it "
+"available to the plugin."
+msgstr ""
+
+#: crawler-record.php:2421
+msgid ""
+"Charts include successful visits recorded during the last 28 days. The URL "
+"summary and request table use up to 50 of the latest recorded visits for "
+"each crawler, so they may include older visits and may not represent every "
+"successful request."
+msgstr ""
+
+#: crawler-record.php:2535
+msgid ""
+"Charts summarize matching responses from the last 28 days. The most-frequent "
+"URL list and request table are based on up to 50 latest recorded visits per "
+"crawler. Responses served before WordPress runs are not recorded."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:349
+#: includes/class-dzcr-monthly-email.php:358
+msgid "Check your inbox and spam/junk folder to confirm."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:349
+msgid "Choose eligible report recipients."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:294
+msgid ""
+"Common Crawl uses CCBot to collect web pages for its open repository of "
+"crawl data. That public dataset is intended for broad access and analysis by "
+"researchers, organizations, and other users."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:349
+msgid ""
+"Configure HTTPS for WordPress administration before sending invitations."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:711
+#: includes/class-dzcr-monthly-email.php:828
+msgid "Confirm subscription"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:826
+msgid "Confirm your monthly crawler report"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:387
+msgid "Confirmed"
+msgstr ""
+
+#: crawler-record.php:3200
+msgid "Could not generate robots.txt locally"
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:255
+msgid ""
+"Counts reflect crawler requests observed by WordPress. Responses handled "
+"before WordPress runs are not included."
+msgstr ""
+
+#: crawler-record.php:2579
+msgid "Crawl Activity"
+msgstr ""
+
+#: crawler-record.php:2504
+msgid "Crawl Activity — last 28 days"
+msgstr ""
+
+#: crawler-record.php:2507
+msgid "Crawl activity since first recorded visit"
+msgstr ""
+
+#: crawler-record.php:1764 crawler-record.php:1798 crawler-record.php:2366
+msgid "Crawler"
+msgstr ""
+
+#: crawler-record.php:2503
+msgid "Crawler Activity Overview"
+msgstr ""
+
+#: crawler-record.php:2503 crawler-record.php:2572
+msgid "Crawler Activity — last 28 days"
+msgstr ""
+
+#: crawler-record.php:1700 crawler-record.php:1701 crawler-record.php:2926
+#: crawler-record.php:2934
+msgid "Crawler Recent Pages"
+msgstr ""
+
+#: crawler-record.php:1412 crawler-record.php:1639 crawler-record.php:1640
+#: crawler-record.php:1657 crawler-record.php:1720
+msgid "Crawler Record"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:348
+msgid "Crawler Record Settings"
+msgstr ""
+
+#: crawler-record.php:1826
+msgid ""
+"Crawler Record begins collecting information when the plugin is activated, "
+"so earlier visits are not included. Some crawlers visit infrequently and may "
+"take days or weeks to appear. Crawler names are based on the identification "
+"supplied with each request and are not independently verified. Requests "
+"handled before WordPress loads may not be recorded."
+msgstr ""
+
+#. translators: 1: report start date, 2: report end date.
+#: includes/class-dzcr-monthly-report.php:214
+#, php-format
+msgid "Crawler activity recorded from %1$s through %2$s."
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:225
+msgid "Crawler group"
+msgstr ""
+
+#: crawler-record.php:2662 includes/class-dzcr-monthly-report.php:224
+msgid "Crawler mix — last 28 days"
+msgstr ""
+
+#: crawler-record.php:1681 crawler-record.php:2287
+msgid "Crawler request errors (4xx)"
+msgstr ""
+
+#: crawler-record.php:2632 includes/class-dzcr-monthly-report.php:217
+msgid "Crawler visits"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:710
+msgid "Crawler visits and response totals from the last 28 days"
+msgstr ""
+
+#: crawler-record.php:1487
+msgid "Crawler visits and robots.txt status for this content"
+msgstr ""
+
+#: crawler-record.php:2559
+msgid "Crawler visits per day during the last 28 days"
+msgstr ""
+
+#: crawler-record.php:1761
+msgid "Crawler visits, latest response, and robots.txt status by crawler"
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:235
+#: includes/class-dzcr-monthly-report.php:249
+msgid "Crawlers"
+msgstr ""
+
+#: crawler-record.php:2327
+msgid ""
+"Crawlers cannot read content at a URL that returns a 4xx response. Some of "
+"these responses are expected—for example, when a crawler requests an invalid "
+"URL or content that was intentionally removed. They deserve attention when "
+"the requested page should be available or the same unsuccessful URL appears "
+"repeatedly."
+msgstr ""
+
+#: crawler-record.php:2571 includes/class-dzcr-monthly-report.php:237
+msgid "Crawlers not seen recently"
+msgstr ""
+
+#: crawler-record.php:2578 crawler-record.php:2666
+msgid "Crawlers not seen recently — time since latest visit"
+msgstr ""
+
+#: crawler-record.php:2573
+msgid "Crawlers with no visits recorded yet"
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:227
+msgid "Current crawler status"
+msgstr ""
+
+#: crawler-record.php:1658 crawler-record.php:3635
+msgid "Dashboard"
+msgstr ""
+
+#: crawler-record.php:2237
+msgid "Destination not recorded"
+msgstr ""
+
+#: crawler-record.php:3261
+msgid "Details"
+msgstr ""
+
+#: crawler-record.php:2552 crawler-record.php:3305
+msgid "Different site address — not linked"
+msgstr ""
+
+#: crawler-record.php:3636
+msgid "Documentation"
+msgstr ""
+
+#: crawler-record.php:2254
+msgid "Download 2xx CSV"
+msgstr ""
+
+#: crawler-record.php:2255
+msgid "Download 3xx CSV"
+msgstr ""
+
+#: crawler-record.php:2256
+msgid "Download 4xx CSV"
 msgstr ""
 
 #: includes/class-dzcr-agent-definitions.php:281
@@ -1075,9 +429,1015 @@ msgid ""
 "broader work supporting DuckDuckGo’s search indexes."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:294
+#: includes/class-dzcr-agent-definitions.php:274
 msgid ""
-"Common Crawl uses CCBot to collect web pages for its open repository of "
-"crawl data. That public dataset is intended for broad access and analysis by "
-"researchers, organizations, and other users."
+"DuckDuckGo uses DuckDuckBot to build and maintain its own indexes in support "
+"of private search results. It is the general search crawler, distinct from "
+"the crawler dedicated to AI-assisted answers."
+msgstr ""
+
+#: crawler-record.php:2330
+msgid ""
+"Each row is a historical observation of one retained request. The same URL "
+"can appear in more than one report if the site returned different responses "
+"at different times."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:370
+msgid "Email"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:390
+msgid "Expired"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:532
+msgid "Forbidden"
+msgstr ""
+
+#: crawler-record.php:3169 crawler-record.php:3173
+msgid ""
+"Google documents that this user-triggered agent generally ignores robots.txt."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:49
+msgid ""
+"Google uses this desktop crawler to discover and render pages for Google "
+"Search and related search features. It requests the site as a desktop "
+"browser, distinguishing it from the smartphone variant."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:41
+msgid ""
+"Google uses this smartphone crawler to discover and render pages for Google "
+"Search and related search features. It represents the mobile device view "
+"used by Google’s mobile-first indexing systems."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:93
+msgid ""
+"Google-Extended is a robots.txt control token, not a page-fetching crawler. "
+"Publishers use it to manage whether Google-crawled content may support "
+"Gemini model training and grounding without affecting Google Search "
+"inclusion."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:83
+msgid ""
+"Google-hosted agents use this desktop user-agent to navigate the web and "
+"perform actions requested by a user. It is user-triggered rather than an "
+"automatic Google Search indexing crawler."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:73
+msgid ""
+"Google-hosted agents use this mobile user-agent to navigate the web and "
+"perform actions requested by a user. It is user-triggered rather than an "
+"automatic Google Search indexing crawler."
+msgstr ""
+
+#: crawler-record.php:1767 crawler-record.php:1809 crawler-record.php:1811
+msgid "HTTP Status"
+msgstr ""
+
+#. translators: %s: recipient display name.
+#: includes/class-dzcr-monthly-email.php:697
+#, php-format
+msgid "Hello %s,"
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:254
+msgid "How to use this plugin"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:719
+msgid ""
+"If the confirmation button doesn’t work, copy and paste this address into "
+"your browser:"
+msgstr ""
+
+#: crawler-record.php:2629 includes/class-dzcr-monthly-report.php:217
+#: includes/class-dzcr-monthly-report.php:219
+#: includes/class-dzcr-monthly-report.php:220
+#: includes/class-dzcr-monthly-report.php:221
+msgid "In the last 28 days"
+msgstr ""
+
+#: crawler-record.php:2633 includes/class-dzcr-monthly-report.php:218
+msgid "In the latest recorded visits"
+msgstr ""
+
+#: crawler-record.php:2065
+msgid "Invalid CSV report."
+msgstr ""
+
+#: crawler-record.php:1766 crawler-record.php:1802 crawler-record.php:1805
+msgid "Last Page"
+msgstr ""
+
+#: crawler-record.php:1490 crawler-record.php:1511 crawler-record.php:1765
+#: crawler-record.php:1801 crawler-record.php:1804
+msgid "Last Seen"
+msgstr ""
+
+#: crawler-record.php:1504 crawler-record.php:1792
+msgid "Last UA string"
+msgstr ""
+
+#: crawler-record.php:3509
+msgid "Last recorded more than 28 days ago"
+msgstr ""
+
+#: crawler-record.php:3549
+msgid "Last seen status key"
+msgstr ""
+
+#: crawler-record.php:3550
+msgid "Last seen:"
+msgstr ""
+
+#: crawler-record.php:3552
+msgid "Last visit over 28 days ago"
+msgstr ""
+
+#: crawler-record.php:1480
+msgid ""
+"Latest recorded request to this content matching each tracked crawler user-"
+"agent. robots.txt status evaluates this URL path without making an external "
+"request."
+msgstr ""
+
+#: crawler-record.php:2988
+msgid "Latest recorded visits from this crawler, newest first"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:364
+msgid "Latest report attempt:"
+msgstr ""
+
+#: crawler-record.php:2576
+msgid "Latest response by crawler not seen recently"
+msgstr ""
+
+#: crawler-record.php:2575
+msgid "Latest response by recently active crawler"
+msgstr ""
+
+#: crawler-record.php:2558
+msgid ""
+"Latest response-code distribution, with one response counted for each "
+"crawler not seen recently"
+msgstr ""
+
+#: crawler-record.php:2557
+msgid ""
+"Latest response-code distribution, with one response counted for each "
+"recently active crawler"
+msgstr ""
+
+#: crawler-record.php:3309
+msgid "Leads to another site — opens in a new tab"
+msgstr ""
+
+#. translators: %s: link to the plugin usage guide on the developer website.
+#: crawler-record.php:1743
+#, php-format
+msgid "Learn %s."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:817
+msgid "Link unavailable"
+msgstr ""
+
+#: crawler-record.php:2551 crawler-record.php:3300
+msgid "Long address — shortened and not linked"
+msgstr ""
+
+#: crawler-record.php:3259
+msgid "Matched group"
+msgstr ""
+
+#: crawler-record.php:3179 crawler-record.php:3183
+msgid "Meta documents that this user-requested crawler may bypass robots.txt."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:207
+msgid ""
+"Meta uses this agent to fetch an individual page when a person requests or "
+"interacts with its content through a Meta product. It is user-triggered "
+"rather than a continuous indexing or model-training crawler."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:201
+msgid ""
+"Meta uses this crawler to collect public web content for purposes that "
+"include improving and training its AI models and related products. It is "
+"distinct from search indexing and user-triggered fetching."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:214
+msgid ""
+"Meta uses this crawler to index public web content for search and discovery "
+"experiences in Meta products. Its search-indexing role is separate from AI "
+"training by Meta-ExternalAgent and user-requested fetching."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:116
+msgid ""
+"Microsoft uses this desktop crawler to discover and render pages for Bing "
+"search services. It requests the desktop version of a site and is distinct "
+"from Bingbot’s mobile browser identity."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:108
+msgid ""
+"Microsoft uses this mobile crawler to discover and render pages for Bing "
+"search services. It identifies as a mobile browser so site owners can "
+"distinguish mobile rendering from Bingbot’s desktop requests."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:348
+msgid "Monthly Email Reports"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:369
+msgid "Monthly report recipients"
+msgstr ""
+
+#: crawler-record.php:2586
+msgid "More than one year"
+msgstr ""
+
+#: crawler-record.php:2506
+msgid "Most frequent URLs in latest recorded visits"
+msgstr ""
+
+#: crawler-record.php:2512
+msgid "Most frequently reached URLs"
+msgstr ""
+
+#: crawler-record.php:2518
+msgid "Most frequently redirected URLs"
+msgstr ""
+
+#: crawler-record.php:2524
+msgid "Most frequently unavailable URLs"
+msgstr ""
+
+#: crawler-record.php:3248
+msgid "N/A"
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:230
+msgid "Never seen"
+msgstr ""
+
+#: crawler-record.php:2407
+msgid "Next &raquo;"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:361
+msgid "Next report:"
+msgstr ""
+
+#: crawler-record.php:2549
+msgid ""
+"No crawler activity has been recorded yet. This chart will begin with the "
+"first recorded visit."
+msgstr ""
+
+#: crawler-record.php:2548
+msgid "No crawler visits match this filter."
+msgstr ""
+
+#. translators: %s: date of the first recorded crawler visit.
+#: crawler-record.php:2359
+#, php-format
+msgid "No crawler visits with a 4xx response have been recorded since %s."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:422
+msgid "No eligible users."
+msgstr ""
+
+#: crawler-record.php:3217
+msgid "No matching rule; allowed by default"
+msgstr ""
+
+#: crawler-record.php:2348
+msgid ""
+"No redirected crawler visits have been recorded in the available data yet."
+msgstr ""
+
+#. translators: %s: date of the first recorded crawler visit.
+#: crawler-record.php:2356
+#, php-format
+msgid "No redirected crawler visits have been recorded since %s."
+msgstr ""
+
+#: crawler-record.php:2346
+msgid ""
+"No successful crawler visits have been recorded in the available data yet."
+msgstr ""
+
+#. translators: %s: date of the first recorded crawler visit.
+#: crawler-record.php:2353
+#, php-format
+msgid "No successful crawler visits have been recorded since %s."
+msgstr ""
+
+#: crawler-record.php:2349
+msgid ""
+"No unsuccessful crawler visits with a 4xx response have been recorded in the "
+"available data yet."
+msgstr ""
+
+#: crawler-record.php:2580
+msgid "No visits from these crawlers have been recorded since tracking began."
+msgstr ""
+
+#: crawler-record.php:2570
+msgid ""
+"No visits from these crawlers have been recorded since tracking began. This "
+"can be normal, especially for crawlers that visit infrequently."
+msgstr ""
+
+#: crawler-record.php:2979
+msgid "No visits have been recorded yet for this crawler."
+msgstr ""
+
+#: crawler-record.php:3510 crawler-record.php:3551
+msgid "No visits recorded yet"
+msgstr ""
+
+#: includes/class-dzcr-admin-presenter.php:33
+#: includes/class-dzcr-admin-presenter.php:54
+msgid "Not Yet"
+msgstr ""
+
+#: crawler-record.php:2231
+msgid "Not applicable"
+msgstr ""
+
+#: crawler-record.php:2550 includes/class-dzcr-admin-presenter.php:73
+msgid "Not recorded"
+msgstr ""
+
+#: crawler-record.php:3510
+msgid "Not recorded since tracking began"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:361
+msgid "Not scheduled"
+msgstr ""
+
+#: crawler-record.php:3509
+msgid "Not seen recently"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:383
+msgid "Not selected"
+msgstr ""
+
+#: crawler-record.php:3156
+msgid ""
+"OpenAI documents that ChatGPT-User is user-triggered and robots.txt rules "
+"may not apply."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:136
+msgid ""
+"OpenAI uses ChatGPT-User when a person’s action in ChatGPT or a custom GPT "
+"causes a page to be fetched. It is not an automatic web crawler and does not "
+"control inclusion in ChatGPT search."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:144
+msgid ""
+"OpenAI uses GPTBot to crawl content that may help make its generative AI "
+"foundation models more useful and safe. This training-oriented role is "
+"separate from ChatGPT search indexing and user-requested fetches."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:129
+msgid ""
+"OpenAI uses OAI-SearchBot to discover and surface websites in ChatGPT search "
+"results. Its search role is separate from GPTBot’s potential model-training "
+"use and from user-triggered ChatGPT-User requests."
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:243
+msgid "Over 365 days"
+msgstr ""
+
+#: crawler-record.php:2992 crawler-record.php:2999
+msgid "Page"
+msgstr ""
+
+#. translators: %d: current page of retained visits.
+#: crawler-record.php:2337
+#, php-format
+msgid "Page %d"
+msgstr ""
+
+#: crawler-record.php:2553 crawler-record.php:3296 crawler-record.php:3382
+msgid "Parameters omitted"
+msgstr ""
+
+#: crawler-record.php:3145
+msgid ""
+"Perplexity documents that Perplexity-User is user-triggered and generally "
+"ignores robots.txt."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:182
+msgid ""
+"Perplexity uses PerplexityBot to discover websites that can be surfaced and "
+"linked in its search results. It is not used to collect content for training "
+"AI foundation models."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:188
+msgid ""
+"Perplexity uses this agent when a user’s question prompts a live page fetch "
+"for an accurate, linked answer. It is not an automatic search crawler or an "
+"AI model-training crawler."
+msgstr ""
+
+#: crawler-record.php:3103
+msgid "Physical /robots.txt"
+msgstr ""
+
+#. translators: %s: website name.
+#: includes/class-dzcr-monthly-email.php:692
+#, php-format
+msgid "Please Confirm: Monthly Crawler Record Reports - %s"
+msgstr ""
+
+#: crawler-record.php:1828
+msgid "Plugin version"
+msgstr ""
+
+#: crawler-record.php:2949
+msgid "Read the official crawler documentation"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:827
+msgid "Receive a monthly summary of crawler activity for this site."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:370
+msgid "Receive reports"
+msgstr ""
+
+#: crawler-record.php:1769 crawler-record.php:1815 crawler-record.php:1817
+msgid "Recent Pages"
+msgstr ""
+
+#: crawler-record.php:3508
+msgid "Recently active"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:349
+msgid "Recipients changed while saving. Please try again."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:349
+msgid "Recipients saved."
+msgstr ""
+
+#: crawler-record.php:3508
+msgid "Recorded within the last 28 days"
+msgstr ""
+
+#: crawler-record.php:3380
+msgid "Redirect Destination."
+msgstr ""
+
+#: crawler-record.php:2369
+msgid "Redirect destination"
+msgstr ""
+
+#: crawler-record.php:2517
+msgid "Redirect response details"
+msgstr ""
+
+#: crawler-record.php:2515
+msgid "Redirected crawler visits"
+msgstr ""
+
+#: crawler-record.php:1673 crawler-record.php:2286
+msgid "Redirected crawler visits (3xx)"
+msgstr ""
+
+#: crawler-record.php:1674
+msgid "Redirected visits (3xx)"
+msgstr ""
+
+#: crawler-record.php:2519
+msgid "Redirected visits since first recorded visit"
+msgstr ""
+
+#: crawler-record.php:2516
+msgid "Redirected visits — last 28 days"
+msgstr ""
+
+#: crawler-record.php:2635 includes/class-dzcr-monthly-report.php:220
+msgid "Redirects (3xx)"
+msgstr ""
+
+#: crawler-record.php:2323
+msgid ""
+"Redirects are often intentional, especially after a page moves or a URL "
+"changes. Outdated links, incorrect destinations, or chains of several "
+"redirects can make it harder for crawlers to reach the final page "
+"efficiently."
+msgstr ""
+
+#: crawler-record.php:3397
+msgid "Redirects to:"
+msgstr ""
+
+#: crawler-record.php:2412
+msgid "Report pagination"
+msgstr ""
+
+#: crawler-record.php:1682 crawler-record.php:2636
+#: includes/class-dzcr-monthly-report.php:221
+msgid "Request errors (4xx)"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:797
+msgid "Request not supported."
+msgstr ""
+
+#: crawler-record.php:2368
+msgid "Requested URL"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:408
+msgid "Resend available"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:415
+msgid "Resend invitation"
+msgstr ""
+
+#: crawler-record.php:2370
+msgid "Response"
+msgstr ""
+
+#: crawler-record.php:2505
+msgid "Response codes — last 28 days"
+msgstr ""
+
+#: crawler-record.php:2523
+msgid "Response details"
+msgstr ""
+
+#: crawler-record.php:2556
+msgid "Response-code distribution for crawler visits during the last 28 days"
+msgstr ""
+
+#: crawler-record.php:2324
+msgid ""
+"Review the most frequently redirected URLs and, when available, their "
+"destinations. Confirm that each crawler is being sent to the page you "
+"expect. If a redirect is intentional and reaches the correct page, no action "
+"is needed. If it looks unexpected, use the requested URL and destination as "
+"a starting point for further investigation."
+msgstr ""
+
+#: crawler-record.php:2328
+msgid ""
+"Review the most frequently requested URLs and the response shown for each "
+"one. If a page should still be available, open the URL to confirm the "
+"problem and then correct the URL or restore the page. If the page has "
+"permanently moved or been replaced, add a 301 redirect to the most relevant "
+"working page. If the page was intentionally removed or access was "
+"intentionally blocked, no action may be needed."
+msgstr ""
+
+#: crawler-record.php:2320
+msgid ""
+"Review this report to confirm that crawlers are reaching the content you "
+"expect. If an important page is missing, check whether the crawler has "
+"visited recently and whether your robots.txt rules allow access."
+msgstr ""
+
+#: crawler-record.php:3210
+msgid "Robots evaluation could not be completed."
+msgstr ""
+
+#: crawler-record.php:3260
+msgid "Rule"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:425
+msgid "Save recipients"
+msgstr ""
+
+#: crawler-record.php:1739
+msgid ""
+"See when known search-engine and AI crawlers visit your site, which pages "
+"they request, and how your site responds. Use this dashboard to understand "
+"recent crawler activity and spot redirects or missing pages that may need "
+"attention."
+msgstr ""
+
+#: crawler-record.php:1740
+msgid "Select an activity group below to filter the charts and crawler list."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:366
+msgid ""
+"Select users to receive monthly reports. New recipients must confirm by "
+"email."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:393
+msgid "Send failed"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:364
+msgid "Send failed. Check email configuration."
+msgstr ""
+
+#. translators: %s: user display name.
+#: includes/class-dzcr-monthly-email.php:403
+#, php-format
+msgid "Send reports to %s"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:203
+msgid "Settings"
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:173
+msgid "Share"
+msgstr ""
+
+#: crawler-record.php:3536
+msgid "Show all crawlers"
+msgstr ""
+
+#: crawler-record.php:2568
+msgid ""
+"Showing activity from the last 28 days for recently active crawlers. The "
+"response chart counts each crawler once using its latest recorded response."
+msgstr ""
+
+#. translators: %s: date of the first recorded crawler visit.
+#: crawler-record.php:2618
+#, php-format
+msgid "Showing activity since the first recorded crawler visit on %s."
+msgstr ""
+
+#: crawler-record.php:2567 crawler-record.php:2613
+msgid ""
+"Showing crawler visits and response codes from the last 28 days, plus the "
+"current age distribution of crawlers whose latest recorded visit is older "
+"than 28 days."
+msgstr ""
+
+#: crawler-record.php:2569
+msgid ""
+"Showing crawlers that have not been recorded in more than 28 days. The "
+"charts group them by time since their latest visit and count each crawler "
+"once using its latest recorded response."
+msgstr ""
+
+#. translators: %s: date of the first recorded crawler visit.
+#: crawler-record.php:2627
+#, php-format
+msgid "Since %s"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:349
+msgid ""
+"Some invitations could not be sent yet. Check recipient statuses and try "
+"again."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:349
+msgid ""
+"Some invitations could not be sent. Check the recipient statuses and email "
+"configuration."
+msgstr ""
+
+#: crawler-record.php:3258
+msgid "Source"
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:230
+msgid "Stale"
+msgstr ""
+
+#: crawler-record.php:2991 crawler-record.php:2998
+#: includes/class-dzcr-monthly-email.php:370
+#: includes/class-dzcr-monthly-report.php:235
+msgid "Status"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:826
+msgid "Stop monthly reports?"
+msgstr ""
+
+#: crawler-record.php:2634 includes/class-dzcr-monthly-report.php:219
+msgid "Success (2xx)"
+msgstr ""
+
+#: crawler-record.php:2509
+msgid "Successful crawler visits"
+msgstr ""
+
+#: crawler-record.php:1665 crawler-record.php:2285
+msgid "Successful crawler visits (2xx)"
+msgstr ""
+
+#: crawler-record.php:2511
+msgid "Successful response details"
+msgstr ""
+
+#: crawler-record.php:1666
+msgid "Successful visits (2xx)"
+msgstr ""
+
+#: crawler-record.php:2319
+msgid ""
+"Successful visits show that crawlers can access and read these pages on your "
+"site. This is normally a positive result and usually does not require any "
+"action."
+msgstr ""
+
+#: crawler-record.php:2513
+msgid "Successful visits since first recorded visit"
+msgstr ""
+
+#: crawler-record.php:2510
+msgid "Successful visits — last 28 days"
+msgstr ""
+
+#: crawler-record.php:2935
+msgid ""
+"The recent-pages link is invalid or has expired. Please return to the main "
+"Crawler Record page and try again."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:349
+msgid "The recipient list was incomplete. No changes were saved."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:707
+msgid "The report helps you stay informed about:"
+msgstr ""
+
+#: crawler-record.php:2927
+msgid "The requested crawler could not be found."
+msgstr ""
+
+#: crawler-record.php:2318
+msgid ""
+"These are requests that your site completed successfully. A 2xx response "
+"usually means the crawler was able to reach the requested page, post, or "
+"file as intended."
+msgstr ""
+
+#: crawler-record.php:2326
+msgid ""
+"These requests did not return the page or file the crawler requested. A 4xx "
+"response commonly means the URL was not found, access was denied, or the "
+"request could not be accepted."
+msgstr ""
+
+#: crawler-record.php:2322
+msgid ""
+"These requests returned a 3xx response. Most indicate that the crawler "
+"should use another address; 304 Not Modified means its cached copy is still "
+"valid and has no redirect destination."
+msgstr ""
+
+#: crawler-record.php:2956
+msgid ""
+"This crawler has no recorded activity in the last 28 days. Its older "
+"recorded visits remain available in the Recent Pages table below."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:65
+msgid ""
+"This is a rarely used Mozilla-compatible form of Googlebot. It serves the "
+"same Google Search crawling and indexing purpose as other Googlebot "
+"variants, but uses an older browser-style identity."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:57
+msgid ""
+"This is a rarely used short user-agent form of Googlebot. It serves the same "
+"Google Search crawling and indexing purpose as other Googlebot variants, but "
+"does not include a browser-style wrapper."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:818
+msgid ""
+"This link is invalid or expired. Ask your site administrator for a new "
+"invitation."
+msgstr ""
+
+#: crawler-record.php:3526
+msgid ""
+"This overview groups crawlers by when they were last recorded on your site. "
+"Select a group to explore its activity and view the matching crawlers below."
+msgstr ""
+
+#. translators: %s: URL to the WordPress Reading settings page.
+#: crawler-record.php:3039
+#, php-format
+msgid ""
+"This preference asks compliant search engines not to index the site; it is "
+"not access control and does not guarantee that crawlers are blocked. The "
+"robots.txt status below is evaluated separately. Change the preference in <a "
+"href=\"%s\">Settings > Reading</a>."
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:249
+msgid "Time since latest visit"
+msgstr ""
+
+#: crawler-record.php:2368 crawler-record.php:2672
+msgid "URL"
+msgstr ""
+
+#: crawler-record.php:2117
+msgid "Unable to generate the CSV download."
+msgstr ""
+
+#: crawler-record.php:2087
+msgid "Unable to open the CSV download."
+msgstr ""
+
+#: crawler-record.php:2633 includes/class-dzcr-monthly-report.php:218
+msgid "Unique URLs"
+msgstr ""
+
+#: crawler-record.php:3212 crawler-record.php:3256
+msgid "Unknown"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:828
+#: includes/class-dzcr-monthly-report.php:257
+msgid "Unsubscribe"
+msgstr ""
+
+#: crawler-record.php:2521
+msgid "Unsuccessful crawler visits"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:709
+msgid "Unsuccessful responses that may need attention"
+msgstr ""
+
+#: crawler-record.php:2525
+msgid "Unsuccessful visits since first recorded visit"
+msgstr ""
+
+#: crawler-record.php:2522
+msgid "Unsuccessful visits — last 28 days"
+msgstr ""
+
+#: crawler-record.php:2986
+msgid ""
+"Up to 50 of this crawler’s latest recorded frontend visits, shown from "
+"newest to oldest."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:370
+msgid "User"
+msgstr ""
+
+#: crawler-record.php:1483
+msgid "View Crawler Record dashboard"
+msgstr ""
+
+#: crawler-record.php:1817
+msgid "View Recent Pages"
+msgstr ""
+
+#: includes/class-dzcr-monthly-report.php:252
+msgid "View crawler dashboard"
+msgstr ""
+
+#: crawler-record.php:2531
+msgid ""
+"Visit and response totals cover the last 28 days. URL statistics and the "
+"Recent Pages table use up to 50 latest recorded visits and may include older "
+"records. Responses served before WordPress runs are not recorded."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:823
+msgid "Visit site"
+msgstr ""
+
+#: crawler-record.php:2367
+msgid "Visit time"
+msgstr ""
+
+#: crawler-record.php:2990 crawler-record.php:2997
+msgid "Visited"
+msgstr ""
+
+#: crawler-record.php:3553
+msgid "Visited within the last 28 days"
+msgstr ""
+
+#: crawler-record.php:2672 includes/class-dzcr-monthly-report.php:225
+msgid "Visits"
+msgstr ""
+
+#: crawler-record.php:2320 crawler-record.php:2324 crawler-record.php:2328
+msgid "What to do:"
+msgstr ""
+
+#: crawler-record.php:3525
+msgid "When crawlers last visited"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:708
+msgid "Which crawlers are active, stale, or haven’t been seen"
+msgstr ""
+
+#: crawler-record.php:2319 crawler-record.php:2323 crawler-record.php:2327
+msgid "Why it matters:"
+msgstr ""
+
+#: crawler-record.php:3036
+msgid "WordPress is discouraging search engines from indexing this site."
+msgstr ""
+
+#: crawler-record.php:3121
+msgid "WordPress virtual robots.txt"
+msgstr ""
+
+#. translators: %s: link to the plugin's monthly email settings.
+#: includes/class-dzcr-monthly-email.php:715
+#, php-format
+msgid "You can %s from Crawler Record Settings."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:345
+msgid "You do not have permission to change these settings."
+msgstr ""
+
+#: crawler-record.php:1433
+msgid "You do not have permission to view this data."
+msgstr ""
+
+#: crawler-record.php:1718 crawler-record.php:2060 crawler-record.php:2281
+#: crawler-record.php:2916
+msgid "You do not have sufficient permissions to access this page."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:820
+msgid "You’re subscribed."
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:820
+msgid "You’re unsubscribed."
+msgstr ""
+
+#: includes/class-dzcr-admin-presenter.php:36
+#: includes/class-dzcr-admin-presenter.php:57
+msgid "ago"
+msgstr ""
+
+#: crawler-record.php:2562
+msgid "crawler visit"
+msgstr ""
+
+#: crawler-record.php:2563
+msgid "crawler visits"
+msgstr ""
+
+#: crawler-record.php:2561
+msgid "crawlers"
+msgstr ""
+
+#: crawler-record.php:1744
+msgid "how to use this plugin"
+msgstr ""
+
+#: includes/class-dzcr-monthly-email.php:716
+msgid "manage or stop these emails"
+msgstr ""
+
+#: crawler-record.php:2560
+msgid "responses"
+msgstr ""
+
+#: crawler-record.php:1491 crawler-record.php:1512 crawler-record.php:1768
+#: crawler-record.php:1813 crawler-record.php:2980
+msgid "robots.txt status"
+msgstr ""
+
+#: crawler-record.php:3250
+msgid "this user-triggered agent"
 msgstr ""

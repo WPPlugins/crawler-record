@@ -16,7 +16,7 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 	 *
 	 * The tracker supplies URL and history normalizers so this class can validate both
 	 * current and legacy records without depending on the main controller. Every read
-	 * returns the current schema, and every write uses a non-autoloaded WordPress option.
+	 * returns the current schema, and crawler-state writes use non-autoloaded options.
 	 *
 	 * @since 1.0.0
 	 */
@@ -59,6 +59,14 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 		private $normalize_url;
 
 		/**
+		 * Reuses normalized crawler states within the current request.
+		 *
+		 * @since 1.1.0
+		 * @var array<string,array<string,mixed>>
+		 */
+		private $state_cache = array();
+
+		/**
 		 * Injects controller-owned normalization rules used by all storage paths.
 		 *
 		 * @since 1.0.0
@@ -84,6 +92,99 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 		}
 
 		/**
+		 * Primes current and legacy crawler options with one exact-name database read.
+		 *
+		 * The administrator toolbar can request many independently stored crawler states.
+		 * Priming WordPress's option cache preserves the established get_option() and lazy
+		 * migration paths without issuing one query for each crawler and legacy namespace.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param string[] $keys       Crawler registry keys.
+		 * @param string   $url        Optional normalized URL used to include legacy URL timestamps.
+		 */
+		public function prime_states( array $keys, $url = '' ) {
+			$keys = array_values( array_unique( array_filter( array_map( 'sanitize_key', $keys ) ) ) );
+			if ( empty( $keys ) ) {
+				return;
+			}
+
+			$option_names = array();
+			$url_hash     = is_string( $url ) && '' !== $url ? md5( $url ) : '';
+			foreach ( $keys as $key ) {
+				$option_names[] = $this->option_name( $key );
+				$option_names[] = '_dzcr_site_last_' . $key;
+				$option_names[] = '_dzcr_lastua_' . $key;
+				$option_names[] = '_dzcr_last_post_' . $key;
+				$option_names[] = '_dzcr_recent_pages_' . $key;
+				$option_names[] = 'dzcr_latest_url_' . $key;
+				if ( '' !== $url_hash ) {
+					$option_names[] = '_dzcr_url_last_' . $key . '_' . $url_hash;
+				}
+			}
+			$this->prime_option_cache( $option_names );
+			foreach ( $keys as $key ) {
+				$this->get_state( $key );
+			}
+		}
+
+		/**
+		 * Populates WordPress's option and notoptions caches for exact option names.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param string[] $option_names Option names owned by this plugin.
+		 */
+		private function prime_option_cache( array $option_names ) {
+			global $wpdb;
+
+			$option_names = array_values( array_unique( array_filter( $option_names, 'is_string' ) ) );
+			$alloptions   = wp_load_alloptions();
+			$notoptions   = wp_cache_get( 'notoptions', 'options' );
+			$notoptions   = is_array( $notoptions ) ? $notoptions : array();
+			$uncached     = array();
+			foreach ( $option_names as $option_name ) {
+				if ( isset( $alloptions[ $option_name ] ) || isset( $notoptions[ $option_name ] ) ) {
+					continue;
+				}
+				$found = false;
+				wp_cache_get( $option_name, 'options', false, $found );
+				if ( ! $found ) {
+					$uncached[] = $option_name;
+				}
+			}
+			if ( empty( $uncached ) ) {
+				return;
+			}
+
+			$placeholders = implode( ', ', array_fill( 0, count( $uncached ), '%s' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- This is the bounded cache-primer query replacing per-option reads.
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Only generated %s tokens are interpolated; every value is passed to prepare().
+					"SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name IN ({$placeholders})",
+					$uncached
+				),
+				ARRAY_A
+			);
+			$found_names = array();
+			foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+				if ( ! isset( $row['option_name'], $row['option_value'] ) ) {
+					continue;
+				}
+				$name = (string) $row['option_name'];
+				wp_cache_set( $name, $row['option_value'], 'options' );
+				$found_names[ $name ] = true;
+			}
+			foreach ( $uncached as $option_name ) {
+				if ( ! isset( $found_names[ $option_name ] ) ) {
+					$notoptions[ $option_name ] = true;
+				}
+			}
+			wp_cache_set( 'notoptions', $notoptions, 'options' );
+		}
+
+		/**
 		 * Reads one crawler state and upgrades older representations when necessary.
 		 *
 		 * This is the single read entry point used by tracking and reporting. Invalid
@@ -96,7 +197,10 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 		 * @return array<string,mixed> Normalized state using the current schema.
 		 */
 		public function get_state( $key ) {
-			$key   = sanitize_key( $key );
+			$key = sanitize_key( $key );
+			if ( isset( $this->state_cache[ $key ] ) ) {
+				return $this->state_cache[ $key ];
+			}
 			$state = get_option( $this->option_name( $key ), null );
 			if ( is_array( $state ) && isset( $state['schema'] ) && self::SCHEMA_VERSION === (int) $state['schema'] ) {
 				try {
@@ -104,7 +208,8 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 					if ( $normalized !== $state ) {
 						$this->save_state( $key, $normalized );
 					}
-					return $normalized;
+						$this->state_cache[ $key ] = $normalized;
+						return $normalized;
 				} catch ( Throwable $error ) {
 					// Fall through to legacy sources if the versioned record cannot be read.
 				}
@@ -113,6 +218,7 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 				try {
 					$migrated = $this->migrate_state_with_daily_aggregates( $state );
 					$this->save_state( $key, $migrated );
+					$this->state_cache[ $key ] = $migrated;
 					return $migrated;
 				} catch ( Throwable $error ) {
 					// Fall through to older storage when a schema-one record is unreadable.
@@ -122,10 +228,12 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 			try {
 				$legacy = $this->migrate_state_with_daily_aggregates( $this->legacy_state( $key ) );
 				$this->save_state( $key, $legacy );
+				$this->state_cache[ $key ] = $legacy;
 				return $legacy;
 			} catch ( Throwable $error ) {
 				// Analytics migration is nonessential and must not break page delivery.
-				return $this->empty_state();
+				$this->state_cache[ $key ] = $this->empty_state();
+				return $this->state_cache[ $key ];
 			}
 		}
 
@@ -148,9 +256,16 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 				return false;
 			}
 			$option_name = $this->option_name( $key );
-			$saved = update_option( $option_name, $this->normalize_state( $state ), false );
-			update_option( self::SCHEMA_OPTION, self::SCHEMA_VERSION, false );
-			return $saved || false !== get_option( $option_name, false );
+			$normalized  = $this->normalize_state( $state );
+			$saved       = update_option( $option_name, $normalized, false );
+			if ( self::SCHEMA_VERSION !== (int) get_option( self::SCHEMA_OPTION, 0 ) ) {
+				update_option( self::SCHEMA_OPTION, self::SCHEMA_VERSION, true );
+			}
+			$exists = $saved || false !== get_option( $option_name, false );
+			if ( $exists ) {
+				$this->state_cache[ $key ] = $normalized;
+			}
+			return $exists;
 		}
 
 		/**
@@ -206,6 +321,9 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 						'excessive'     => ! empty( $state['latest']['excessive'] ) || strlen( $raw_latest_url ) >= 115,
 						'post_id'       => isset( $state['latest']['post_id'] ) && is_scalar( $state['latest']['post_id'] ) ? max( 0, (int) $state['latest']['post_id'] ) : 0,
 					);
+					if ( ! empty( $state['latest']['query_omitted'] ) ) {
+						$clean['latest']['query_omitted'] = true;
+					}
 					if ( $status >= 300 && $status < 400 && 304 !== $status ) {
 						$raw_redirect = isset( $state['latest']['redirect_url'] ) && is_scalar( $state['latest']['redirect_url'] ) ? (string) $state['latest']['redirect_url'] : '';
 						$redirect_url = '' !== $raw_redirect
@@ -216,6 +334,9 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 						} elseif ( '' !== $redirect_url ) {
 							$clean['latest']['redirect_url']       = $redirect_url;
 							$clean['latest']['redirect_excessive'] = ! empty( $state['latest']['redirect_excessive'] ) || strlen( $raw_redirect ) >= 115;
+							if ( ! empty( $state['latest']['redirect_query_omitted'] ) ) {
+								$clean['latest']['redirect_query_omitted'] = true;
+							}
 						}
 					}
 				}
@@ -340,11 +461,17 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 					'excessive' => ! empty( $state['history'][0]['excessive'] ),
 					'post_id'   => 0,
 				);
+				if ( ! empty( $state['history'][0]['query_omitted'] ) ) {
+					$state['latest']['query_omitted'] = true;
+				}
 				if ( ! empty( $state['history'][0]['redirect_omitted'] ) ) {
 					$state['latest']['redirect_omitted'] = true;
 				} elseif ( ! empty( $state['history'][0]['redirect_url'] ) ) {
 					$state['latest']['redirect_url']       = (string) $state['history'][0]['redirect_url'];
 					$state['latest']['redirect_excessive'] = ! empty( $state['history'][0]['redirect_excessive'] );
+					if ( ! empty( $state['history'][0]['redirect_query_omitted'] ) ) {
+						$state['latest']['redirect_query_omitted'] = true;
+					}
 				}
 			}
 

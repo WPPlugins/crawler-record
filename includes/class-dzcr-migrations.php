@@ -12,10 +12,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! class_exists( 'DZCR_Migrations', false ) ) {
 	/**
-	 * Coordinates one-time corrections that are separate from storage-schema upgrades.
+	 * Coordinates one-time site corrections that are separate from storage-schema upgrades.
 	 *
-	 * Schema conversion happens lazily in DZCR_Storage. This class handles destructive
-	 * corrections that must run once per site and records completion independently.
+	 * Schema conversion happens lazily in DZCR_Storage. This class handles versioned
+	 * data and option-metadata corrections once per site and records their completion.
 	 *
 	 * @since 1.0.0
 	 */
@@ -32,7 +32,7 @@ if ( ! class_exists( 'DZCR_Migrations', false ) ) {
 		 *
 		 * @since 1.0.0
 		 */
-		const VERSION        = 1;
+		const VERSION        = 2;
 
 		/**
 		 * Runs outstanding data corrections for the currently selected site.
@@ -40,12 +40,46 @@ if ( ! class_exists( 'DZCR_Migrations', false ) ) {
 		 * @since 1.0.0
 		 */
 		public static function maybe_run() {
-			if ( (int) get_option( self::VERSION_OPTION, 0 ) >= self::VERSION ) {
+			$current = (int) get_option( self::VERSION_OPTION, 0 );
+			if ( $current >= self::VERSION ) {
 				return;
 			}
 
-			self::remove_robots_only_visit_data();
-			update_option( self::VERSION_OPTION, self::VERSION, false );
+			if ( $current < 1 ) {
+				self::remove_robots_only_visit_data();
+			}
+			if ( $current < 2 ) {
+				self::autoload_request_flags();
+			}
+			update_option( self::VERSION_OPTION, self::VERSION, true );
+		}
+
+		/**
+		 * Moves small request-frequency flags into WordPress's normal autoload cache.
+		 *
+		 * Existing option values remain unchanged. Direct SQL is required for WordPress
+		 * 6.0 compatibility because update_option() cannot change only the autoload field.
+		 *
+		 * @since 1.1.0
+		 */
+		private static function autoload_request_flags() {
+			global $wpdb;
+
+			$names = array( self::VERSION_OPTION, DZCR_Storage::SCHEMA_OPTION, 'dzcr_first_activity_at' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time option metadata migration; caches are cleared immediately below.
+			$wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->options} SET autoload = 'yes' WHERE option_name IN ( %s, %s, %s )",
+					$names[0],
+					$names[1],
+					$names[2]
+				)
+			);
+			foreach ( $names as $name ) {
+				wp_cache_delete( $name, 'options' );
+			}
+			wp_cache_delete( 'alloptions', 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
 		}
 
 		/**

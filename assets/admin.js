@@ -45,7 +45,6 @@
         '2xx': '#00a32a',
         '3xx': '#dba617',
         '4xx': '#d63638',
-        '5xx': '#8a2424',
         unknown: '#8c8f94'
     };
     /** @type {Array<string>} Rotating colors used for individual HTTP status codes. */
@@ -197,6 +196,7 @@
 
 	/**
 	 * Groups response statuses broadly or by exact code for report donuts.
+	 * Historical server-error responses are ignored rather than counted as unknown.
 	 *
 	 * @since 1.0.0
 	 *
@@ -222,7 +222,7 @@
                 Object.entries(exactCounts).sort((a, b) => Number(a[0]) - Number(b[0]))
             );
         }
-        const counts = { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0, unknown: 0 };
+        const counts = { '2xx': 0, '3xx': 0, '4xx': 0, unknown: 0 };
 		aggregates.forEach((row) => {
 			Object.entries(row.statuses && typeof row.statuses === 'object' ? row.statuses : {}).forEach((item) => {
 				const code = Number(item[0]) || 0;
@@ -230,7 +230,7 @@
 				if (code >= 200 && code < 300) counts['2xx'] += count;
 				else if (code >= 300 && code < 400) counts['3xx'] += count;
 				else if (code >= 400 && code < 500) counts['4xx'] += count;
-				else if (code >= 500 && code < 600) counts['5xx'] += count;
+				else if (code >= 500 && code < 600) return;
 				else counts.unknown += count;
 			});
         });
@@ -239,6 +239,7 @@
 
 	/**
 	 * Groups the latest HTTP status from crawlers in one recency state.
+	 * Historical server-error responses do not contribute a chart segment.
 	 *
 	 * @since 1.0.0
 	 *
@@ -246,14 +247,14 @@
 	 * @return {Object<string, number>} Broad response-family counts.
 	 */
 	function latestStatusCounts(recencyStatus) {
-		const counts = { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0, unknown: 0 };
+		const counts = { '2xx': 0, '3xx': 0, '4xx': 0, unknown: 0 };
 		Object.values(config.agentStates && typeof config.agentStates === 'object' ? config.agentStates : {}).forEach((state) => {
 			if (!state || state.status !== recencyStatus) return;
 			const code = Math.trunc(Number(state.httpStatus) || 0);
 			if (code >= 200 && code < 300) counts['2xx']++;
 			else if (code >= 300 && code < 400) counts['3xx']++;
 			else if (code >= 400 && code < 500) counts['4xx']++;
-			else if (code >= 500 && code < 600) counts['5xx']++;
+			else if (code >= 500 && code < 600) return;
 			else counts.unknown++;
 		});
 		return counts;
@@ -565,16 +566,28 @@
      * @param {string}  url       Normalized source URL.
      * @param {boolean} excessive Whether only a truncated prefix was retained.
      * @param {boolean} linkable  Whether the URL belongs to the configured site.
+	 * @param {boolean} queryOmitted Whether one or more query parameters were omitted.
      * @return {void}
      */
-    function appendUrl(target, url, excessive, linkable) {
+    function appendUrl(target, url, excessive, linkable, queryOmitted) {
+		const appendOmittedBadge = () => {
+			if (!queryOmitted) {
+				return;
+			}
+			const badge = document.createElement('span');
+			badge.className = 'dzcr-query-omitted-badge';
+			badge.textContent = config.text.queryOmitted || 'Parameters omitted';
+			target.appendChild(badge);
+		};
         if (excessive) {
             const code = document.createElement('code');
             const note = document.createElement('span');
             code.textContent = `${url}…`;
             note.className = 'dzcr-url-note';
             note.textContent = config.text.excessive;
-            target.append(code, note);
+            target.appendChild(code);
+			appendOmittedBadge();
+			target.appendChild(note);
             return;
         }
 		if (!linkable) {
@@ -583,13 +596,16 @@
 			code.textContent = url;
 			note.className = 'dzcr-url-note';
 			note.textContent = config.text.unrecognizedHost || 'Different site address — not linked';
-			target.append(code, note);
+			target.appendChild(code);
+			appendOmittedBadge();
+			target.appendChild(note);
 			return;
 		}
         const link = document.createElement('a');
         link.href = url;
         link.textContent = url;
         target.appendChild(link);
+		appendOmittedBadge();
     }
 
     /**
@@ -608,13 +624,15 @@
 			if (!record || typeof record.url !== 'string' || !record.url) {
 				return;
 			}
-            const existing = counts.get(record.url) || { count: 0, excessive: false, linkable: Boolean(record.linkable) };
+			const queryOmitted = Boolean(record.query_omitted);
+			const key = JSON.stringify([record.url, queryOmitted]);
+			const existing = counts.get(key) || { url: record.url, count: 0, excessive: false, linkable: Boolean(record.linkable), queryOmitted };
             existing.count++;
             existing.excessive = existing.excessive || Boolean(record.excessive);
 			existing.linkable = existing.linkable && Boolean(record.linkable);
-            counts.set(record.url, existing);
+			counts.set(key, existing);
         });
-        const items = Array.from(counts.entries()).sort((a, b) => b[1].count - a[1].count).slice(0, 10);
+		const items = Array.from(counts.values()).sort((a, b) => b.count - a.count).slice(0, 10);
         if (!items.length) {
             const row = document.createElement('tr');
             const cell = document.createElement('td');
@@ -629,8 +647,8 @@
             const row = document.createElement('tr');
             const urlCell = document.createElement('td');
             const countCell = document.createElement('td');
-            appendUrl(urlCell, item[0], item[1].excessive, item[1].linkable);
-            countCell.textContent = item[1].count;
+			appendUrl(urlCell, item.url, item.excessive, item.linkable, item.queryOmitted);
+			countCell.textContent = item.count;
             row.append(urlCell, countCell);
             element.appendChild(row);
         });
@@ -793,14 +811,16 @@
 		if (responsePanel) responsePanel.hidden = selectedColor === 'red';
 		if (stalenessPanel) stalenessPanel.hidden = selectedColor === 'green';
 		const exactStatuses = config.mode === 'successes' || config.mode === 'redirects' || config.mode === 'statuses';
-		const aggregateStatuses = statusCounts(aggregates, exactStatuses);
+		// The unfiltered main view shares its PHP summary with monthly emails.
+		const summary = config.mode === 'main' && !selectedColor && config.summary && typeof config.summary === 'object' ? config.summary : null;
+		const aggregateStatuses = summary ? summary.responses : statusCounts(aggregates, exactStatuses);
 		const statuses = config.mode === 'main' && (selectedColor === 'green' || selectedColor === 'yellow')
 			? latestStatusCounts(selectedColor)
 			: aggregateStatuses;
 		if (!exactStatuses) {
-			const urls = new Set(records.map((record) => record.url));
+			const urls = new Set(records.map((record) => JSON.stringify([record.url, Boolean(record.query_omitted)])));
 			const cards = {
-				visits: aggregates.reduce((sum, row) => sum + aggregateTotal(row), 0),
+				visits: summary ? summary.total : aggregates.reduce((sum, row) => sum + aggregateTotal(row), 0),
 				urls: urls.size,
                 successes: aggregateStatuses['2xx'],
                 redirects: aggregateStatuses['3xx'],

@@ -3,10 +3,10 @@
  * Plugin Name: Crawler Record
  * Plugin URI:  https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/
  * Description: See when common search and AI crawlers visit your WordPress site, which pages they request, and how your site responds.
- * Version:     1.0.0
- * Requires at least: 6.0
+ * Version:     1.1.0
+ * Requires at least: 6.4
  * Tested up to: 7.1
- * Requires PHP: 7.4
+ * Requires PHP: 8.2
  * Author:      dizzysoft
  * Author URI:  https://www.dizzysoft.com/
  * License:     GPLv2 or later
@@ -28,7 +28,7 @@ if ( ! defined( 'DZCR_CRAWLER_RECORD_VERSION' ) ) {
 	 *
 	 * @since 1.0.0
 	 */
-	define( 'DZCR_CRAWLER_RECORD_VERSION', '1.0.0' );
+	define( 'DZCR_CRAWLER_RECORD_VERSION', '1.1.0' );
 }
 if ( ! defined( 'DZCR_ADMIN_SLUG' ) ) {
 	/**
@@ -99,6 +99,8 @@ $dzcr_dependencies = array(
 	'/includes/class-dzcr-robots-evaluator.php',
 	'/includes/class-dzcr-admin-presenter.php',
 	'/includes/class-dzcr-migrations.php',
+	'/includes/class-dzcr-monthly-report.php',
+	'/includes/class-dzcr-monthly-email.php',
 );
 foreach ( $dzcr_dependencies as $dzcr_dependency ) {
 	$dzcr_dependency_path = __DIR__ . $dzcr_dependency;
@@ -130,6 +132,21 @@ function dzcr_maybe_run_data_migrations() {
 add_action( 'plugins_loaded', 'dzcr_maybe_run_data_migrations', 1 );
 
 /**
+ * Restores monthly-email scheduling for the currently selected site on activation.
+ *
+ * Ordinary requests intentionally do not reconcile email state. Activation is the
+ * recovery boundary after deactivation clears scheduled events but retains consent.
+ *
+ * @since 1.1.0
+ */
+function dzcr_reconcile_monthly_email_on_activation() {
+	$monthly_email = isset( $GLOBALS['dzcr_monthly_email'] ) ? $GLOBALS['dzcr_monthly_email'] : null;
+	if ( $monthly_email instanceof DZCR_Monthly_Email ) {
+		$monthly_email->reconcile();
+	}
+}
+
+/**
  * Runs data corrections on activation, switching through every site for a
  * network-wide multisite activation.
  *
@@ -144,6 +161,7 @@ function dzcr_activate( $network_wide ) {
 			switch_to_blog( (int) $site_id );
 			try {
 				DZCR_Migrations::maybe_run();
+				dzcr_reconcile_monthly_email_on_activation();
 			} finally {
 				restore_current_blog();
 			}
@@ -151,8 +169,33 @@ function dzcr_activate( $network_wide ) {
 		return;
 	}
 	DZCR_Migrations::maybe_run();
+	dzcr_reconcile_monthly_email_on_activation();
 }
 register_activation_hook( __FILE__, 'dzcr_activate' );
+
+/**
+ * Cancels email work on each affected site without deleting subscription consent.
+ *
+ * @param bool $network_wide Whether deactivation applies to the network.
+ */
+function dzcr_deactivate( $network_wide ) {
+    $ids = is_multisite() && $network_wide ? get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) : array( get_current_blog_id() );
+    foreach ( $ids as $id ) {
+        $switched = (int) $id !== get_current_blog_id();
+        if ( $switched ) {
+            switch_to_blog( (int) $id );
+        }
+        try {
+            DZCR_Monthly_Email::clear_events();
+        } finally {
+            if ( $switched ) {
+                restore_current_blog();
+            }
+        }
+    }
+}
+register_deactivation_hook( __FILE__, 'dzcr_deactivate' );
+
 
 if ( ! class_exists( 'dzcr_Crawler_Record', false ) ) {
 
@@ -327,12 +370,11 @@ class dzcr_Crawler_Record {
      * Wires the plugin into WordPress by registering its front-end tracking and admin hooks.
      *
      * The constructor attaches the methods that record crawler visits, expose reporting UI,
-     * and add convenience links within the plugins screen and front-end admin bar.
+     * authorize CSV downloads, and add convenience links within the plugins screen and front-end admin bar.
      *
      * @since 1.0.0
      */
 	public function __construct() {
-		$this->dzcr_registry = new DZCR_Agent_Registry( DZCR_Agent_Definitions::groups() );
 		$this->dzcr_storage = new DZCR_Storage(
 			/**
 			 * Delegates stored-history validation to the controller's reporting rules.
@@ -357,28 +399,122 @@ class dzcr_Crawler_Record {
 				return $this->sanitize_url_for_storage( (string) $url );
 			}
 		);
-		$this->dzcr_robots_evaluator = new DZCR_Robots_Evaluator();
-		$this->dzcr_admin_presenter = new DZCR_Admin_Presenter();
+		$GLOBALS['dzcr_monthly_email'] = new DZCR_Monthly_Email( array( $this, 'monthly_report_input' ) );
         add_action( 'wp', [ $this, 'maybe_record_last_seen' ] );
         add_action( 'add_meta_boxes', [ $this, 'register_meta_box' ] );
         add_action( 'admin_bar_menu', [ $this, 'admin_bar_node' ], 100 );
         add_action( 'admin_menu', [ $this, 'register_admin_page' ] );
         add_action( 'admin_menu', [ $this, 'register_status_report_pages' ] );
+		add_action( 'admin_post_dzcr_download_csv', [ $this, 'download_status_report_csv' ] );
 		add_action( 'admin_menu', [ $this, 'register_agent_detail_page' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
         add_filter( 'wp_redirect', [ $this, 'capture_wp_redirect' ], PHP_INT_MAX, 2 );
-        add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), [ $this, 'plugin_action_links' ] );
+	        add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), [ $this, 'plugin_action_links' ] );
+	}
+
+	/**
+	 * Lazily creates the translated, filterable crawler registry when a request needs it.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return DZCR_Agent_Registry Registry service for this request.
+	 */
+	private function get_registry() {
+		if ( ! $this->dzcr_registry instanceof DZCR_Agent_Registry ) {
+			$this->dzcr_registry = new DZCR_Agent_Registry( DZCR_Agent_Definitions::groups() );
+		}
+		return $this->dzcr_registry;
+	}
+
+	/**
+	 * Lazily creates the robots policy evaluator for administrator diagnostics.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return DZCR_Robots_Evaluator Robots evaluator service.
+	 */
+	private function get_robots_evaluator() {
+		if ( ! $this->dzcr_robots_evaluator instanceof DZCR_Robots_Evaluator ) {
+			$this->dzcr_robots_evaluator = new DZCR_Robots_Evaluator();
+		}
+		return $this->dzcr_robots_evaluator;
+	}
+
+	/**
+	 * Lazily creates shared administrator value formatting.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return DZCR_Admin_Presenter Administrator presentation service.
+	 */
+	private function get_admin_presenter() {
+		if ( ! $this->dzcr_admin_presenter instanceof DZCR_Admin_Presenter ) {
+			$this->dzcr_admin_presenter = new DZCR_Admin_Presenter();
+		}
+		return $this->dzcr_admin_presenter;
+	}
+
+    /**
+     * Exposes normalized dashboard data to local reporting extensions.
+     *
+     * No request data is collected here. Crawler state and aggregate validation
+     * remain owned by the existing storage and reporting boundaries.
+     *
+	 * @return array Aggregates, dashboard group labels, unique-URL count, and
+	 *               timestamp-derived status, without exposing URLs or agents.
+	 */
+    public function monthly_report_input() {
+        $states = array();
+		$groups = array();
+        foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
+			$group_label = is_scalar( $group_label ) ? (string) $group_label : '';
+            foreach ( array_keys( $wrap['items'] ) as $key ) {
+                if ( ! $this->is_robots_only_agent( $key ) ) {
+					if ( '' !== $group_label ) {
+						$groups[ $group_label ] = true;
+					}
+                    $latest = $this->compute_agent_latest( $key );
+                    $states[ $key ] = array( 'status' => $this->recency_status( $latest['ts'] ), 'bucket' => $this->staleness_bucket( $latest['ts'] ) );
+                }
+            }
+        }
+
+		// Match the dashboard's URL-card definition without passing retained URLs
+		// into the email component or persisting another copy of detailed data.
+		$unique_urls = array();
+		foreach ( $this->get_recent_activity_records() as $record ) {
+			if ( ! isset( $record['url'] ) || ! is_scalar( $record['url'] ) ) {
+				continue;
+			}
+			$key = wp_json_encode( array( (string) $record['url'], ! empty( $record['query_omitted'] ) ) );
+			if ( is_string( $key ) ) {
+				$unique_urls[ $key ] = true;
+			}
+		}
+
+		return array(
+			'aggregates'  => $this->get_daily_activity_aggregates(),
+			'states'      => $states,
+			'mix'         => array_keys( $groups ),
+			'unique_urls' => count( $unique_urls ),
+		);
     }
 
     /**
-     * Loads presentation assets only on this plugin's admin screens.
+     * Loads shared presentation styles only on this plugin's admin screens.
+     * Dashboard scripts are omitted from the server-rendered Settings screen.
      *
      * @since 1.0.0
      *
      * @param string $hook_suffix Current WordPress admin screen hook suffix.
      */
     public function enqueue_admin_assets( $hook_suffix ) {
+		$monthly_email = isset( $GLOBALS['dzcr_monthly_email'] ) && $GLOBALS['dzcr_monthly_email'] instanceof DZCR_Monthly_Email ? $GLOBALS['dzcr_monthly_email'] : null;
+		$settings_hook = $monthly_email ? $monthly_email->admin_hook() : '';
         $plugin_hooks = [ $this->dzcr_admin_hook, $this->dzcr_detail_hook, $this->dzcr_successes_hook, $this->dzcr_redirects_hook, $this->dzcr_statuses_hook ];
+		if ( $settings_hook ) {
+			$plugin_hooks[] = $settings_hook;
+		}
         if ( ! in_array( $hook_suffix, $plugin_hooks, true ) ) {
             return;
         }
@@ -389,6 +525,9 @@ class dzcr_Crawler_Record {
             [],
             DZCR_CRAWLER_RECORD_VERSION
         );
+		if ( $settings_hook && $hook_suffix === $settings_hook ) {
+			return;
+		}
         wp_enqueue_script(
             'dzcr-admin',
             plugins_url( 'assets/admin.js', __FILE__ ),
@@ -410,7 +549,7 @@ class dzcr_Crawler_Record {
      * @return array<string,array<string,mixed>> The fully‑validated and ordered agent groups.
      */
 	private function get_agent_groups() {
-		return $this->dzcr_registry->groups();
+			return $this->get_registry()->groups();
     }
 
     /**
@@ -428,7 +567,7 @@ class dzcr_Crawler_Record {
             return $this->dzcr_agents_flat_cache;
         }
 		$flat = [];
-		foreach ( $this->dzcr_registry->flat() as $key => $definition ) {
+			foreach ( $this->get_registry()->flat() as $key => $definition ) {
 			$flat[ $key ] = (string) $definition['pattern'];
 		}
         $this->dzcr_agents_flat_cache = $flat;
@@ -537,15 +676,17 @@ class dzcr_Crawler_Record {
     /**
      * Resolves the URL origin and path actually requested before a WordPress redirect.
      *
-     * Query strings and fragments are intentionally omitted to remain consistent with
-     * the plugin's existing URL normalization and bounded history behavior.
+     * Only safe numeric WordPress content identifiers are retained from the query
+     * string. Fragments and all other query parameters are omitted.
      *
      * @since 1.0.0
      *
-     * @return string Validated absolute request URL, or an empty string when unavailable.
-     */
-    private function current_requested_url() {
-        if ( is_admin() || ! isset( $_SERVER['REQUEST_URI'] ) || ! is_string( $_SERVER['REQUEST_URI'] ) || '' === $_SERVER['REQUEST_URI'] ) {
+	 * @param bool $query_omitted Optional. Receives whether any query parameters were omitted.
+	 * @return string Validated absolute request URL, or an empty string when unavailable.
+	 */
+	private function current_requested_url( &$query_omitted = false ) {
+		$query_omitted = false;
+		if ( is_admin() || ! isset( $_SERVER['REQUEST_URI'] ) || ! is_string( $_SERVER['REQUEST_URI'] ) || '' === $_SERVER['REQUEST_URI'] ) {
             return '';
         }
 
@@ -565,8 +706,84 @@ class dzcr_Crawler_Record {
             return '';
         }
 
-        return $scheme . '://' . $authority . $request['path'];
-    }
+        $url = $scheme . '://' . $authority . $request['path'];
+        if ( isset( $request['query'] ) && is_string( $request['query'] ) ) {
+            $url .= '?' . $request['query'];
+        }
+
+		return $this->filter_url_query_for_storage( $url, $query_omitted );
+	}
+
+	/**
+	 * Retains only safe WordPress content-routing parameters from a URL.
+	 *
+	 * Crawler requests can contain private or high-cardinality query values. Numeric
+	 * post, page, and attachment identifiers are useful for diagnosing WordPress
+	 * canonical redirects without retaining those unrelated values.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $url           Candidate URL.
+	 * @param bool   $query_omitted Optional. Receives whether any query parameters were omitted.
+	 * @return string URL without a fragment and with only approved query parameters.
+	 */
+	private function filter_url_query_for_storage( string $url, &$query_omitted = false ): string {
+		$query_omitted = false;
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) ) {
+			return '';
+		}
+
+		$base_url = preg_split( '/[?#]/', $url, 2 );
+		$base_url = is_array( $base_url ) && isset( $base_url[0] ) ? (string) $base_url[0] : '';
+		if ( '' === $base_url || empty( $parts['query'] ) || ! is_string( $parts['query'] ) ) {
+			return $base_url;
+		}
+
+		$query_values = [];
+		wp_parse_str( $parts['query'], $query_values );
+		if ( ! is_array( $query_values ) ) {
+			return $base_url;
+		}
+
+		$approved       = [];
+		$approved_keys  = [ 'p', 'page_id', 'attachment_id' ];
+		foreach ( [ 'p', 'page_id', 'attachment_id' ] as $key ) {
+			if ( ! isset( $query_values[ $key ] ) || ! is_string( $query_values[ $key ] ) || ! preg_match( '/^[0-9]+$/', $query_values[ $key ] ) ) {
+				if ( array_key_exists( $key, $query_values ) ) {
+					$query_omitted = true;
+				}
+				continue;
+			}
+
+			$value = ltrim( $query_values[ $key ], '0' );
+			if ( '' !== $value ) {
+				$approved[ $key ] = $value;
+			} else {
+				$query_omitted = true;
+			}
+		}
+
+		$seen_keys = [];
+		foreach ( explode( '&', $parts['query'] ) as $parameter ) {
+			if ( '' === $parameter ) {
+				$query_omitted = true;
+				continue;
+			}
+			$pair = explode( '=', $parameter, 2 );
+			$key  = urldecode( $pair[0] );
+			if ( ! in_array( $key, $approved_keys, true ) ) {
+				$query_omitted = true;
+				continue;
+			}
+			if ( isset( $seen_keys[ $key ] ) ) {
+				$query_omitted = true;
+			}
+			$seen_keys[ $key ] = true;
+		}
+
+		return $base_url . ( empty( $approved ) ? '' : '?' . http_build_query( $approved, '', '&', PHP_QUERY_RFC3986 ) );
+	}
 
 	/**
 	 * Returns a validated request host and optional port, falling back to the site URL.
@@ -757,6 +974,24 @@ class dzcr_Crawler_Record {
 		return $location;
 	}
 
+	/**
+	 * Quickly rejects ordinary browsers before translated crawler definitions are built.
+	 *
+	 * Extensions that filter crawler definitions always receive the full matching path,
+	 * because their custom patterns may not contain any bundled crawler marker.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $ua Bounded user-agent string.
+	 * @return bool Whether bundled or filtered definitions could match the user agent.
+	 */
+	private function may_match_crawler( string $ua ): bool {
+		if ( false !== has_filter( 'dzcr_agent_groups' ) ) {
+			return true;
+		}
+		return 1 === preg_match( '/(?:Googlebot|Google-Agent|bingbot|OAI-SearchBot|ChatGPT-User|GPTBot|ClaudeBot|Claude-User|Claude-SearchBot|PerplexityBot|Perplexity-User|meta-externalagent|meta-externalfetcher|meta-webindexer|Applebot|Amazonbot|Amzn-SearchBot|Amzn-User|DuckDuckBot|DuckAssistBot|CCBot)/i', $ua );
+	}
+
 
     /**
      * Core routine that records bot visit timestamps when the current request matches a known crawler.
@@ -766,7 +1001,7 @@ class dzcr_Crawler_Record {
      *    when the `User‑Agent` header is missing or too long.
      * 2. The UA string is matched against the compiled regex list.
      * 3. The matched request is staged and committed on shutdown, when its final
-     *    PHP-visible HTTP response code is available.
+     *    PHP-visible HTTP response code is available; server-error responses are excluded.
      *
      * @since 1.0.0
      */
@@ -786,35 +1021,37 @@ class dzcr_Crawler_Record {
         if ( '' === $ua ) return;
         if ( strlen( $ua ) > 512 ) $ua = substr( $ua, 0, 512 );
 
-        $now         = microtime( true );
+		if ( ! $this->may_match_crawler( $ua ) ) return;
 
-        $post_id     = 0;
-        $post_url    = $this->current_url_for_post( $post_id );
-        $current_url = $this->current_requested_url();
-        if ( '' === $current_url ) {
-            $current_url = $post_url ? $post_url : $this->current_url();
-        }
-
-        if ( '' === $current_url ) return;
-
-		// Deliberately retain every matching definition; custom filters may overlap.
-		try {
-			$matched_keys = $this->dzcr_registry->matching_keys( $ua );
+			// Deliberately retain every matching definition; custom filters may overlap.
+			try {
+				$matched_keys = $this->get_registry()->matching_keys( $ua );
 		} catch ( Throwable $error ) {
 			// Tracking is nonessential; malformed extension callbacks must not affect delivery.
 			return;
 		}
 
-        if ( empty( $matched_keys ) ) {
-            return;
-        }
+	        if ( empty( $matched_keys ) ) {
+	            return;
+	        }
 
-        $this->dzcr_pending_visit = [
+	        $now           = microtime( true );
+	        $post_id       = 0;
+	        $post_url      = $this->current_url_for_post( $post_id );
+			$query_omitted = false;
+			$current_url   = $this->current_requested_url( $query_omitted );
+	        if ( '' === $current_url ) {
+	            $current_url = $post_url ? $post_url : $this->current_url();
+	        }
+	        if ( '' === $current_url ) return;
+
+		$this->dzcr_pending_visit = [
             'keys'        => $matched_keys,
             'ua'          => $ua,
 			'ts'          => $now,
 			'post_id'     => $post_id,
 			'current_url' => $current_url,
+			'query_omitted' => $query_omitted,
             'is_404'      => is_404(),
         ];
 
@@ -825,8 +1062,9 @@ class dzcr_Crawler_Record {
      * Commits a staged crawler visit with the final response status observable by PHP.
      *
      * The response status can be changed by themes, plugins, or WordPress redirect logic
-     * after the `wp` action. Existing per-post throttling remains unchanged; recent-page
-     * history and site-wide last-seen data are updated for every matched request.
+     * after the `wp` action. Observed or filtered 5xx responses are excluded entirely.
+     * Other visits retain the existing per-post throttle and sitewide duplicate
+     * and burst controls before updating metadata, history, and activity.
      *
      * @since 1.0.0
      */
@@ -853,8 +1091,8 @@ class dzcr_Crawler_Record {
 	 * Returns the final redirect metadata observable by PHP for one response.
 	 *
 	 * A Location header visible at shutdown takes precedence over a destination
-	 * previously observed through wp_redirect(). Query strings are deliberately
-	 * omitted from the resolved destination.
+	 * previously observed through wp_redirect(). Only safe numeric WordPress content
+	 * identifiers are retained from the resolved destination's query string.
 	 *
 	 * @since 1.0.0
 	 *
@@ -899,6 +1137,11 @@ class dzcr_Crawler_Record {
 
 		$path        = isset( $parts['path'] ) && '' !== $parts['path'] ? (string) $parts['path'] : '/';
 		$destination = $scheme . '://' . $authority . $path;
+		if ( isset( $parts['query'] ) && is_string( $parts['query'] ) ) {
+			$destination .= '?' . $parts['query'];
+		}
+		$redirect_query_omitted = false;
+		$destination = $this->filter_url_query_for_storage( $destination, $redirect_query_omitted );
 		if ( $this->is_url_length_rejected( $destination ) ) {
 			return [ 'redirect_omitted' => true ];
 		}
@@ -909,14 +1152,22 @@ class dzcr_Crawler_Record {
 			return [];
 		}
 
-		return [
+		$redirect_data = [
 			'redirect_url'       => $stored,
 			'redirect_excessive' => $excessive,
 		];
+		if ( $redirect_query_omitted ) {
+			$redirect_data['redirect_query_omitted'] = true;
+		}
+		return $redirect_data;
 	}
 
     /**
      * Persists a staged visit. Called only inside the shutdown exception boundary.
+     *
+     * Observed 5xx responses exit before extension filters run. Filtered 5xx responses
+     * also exit before any visit-related option or metadata reads and writes, leaving
+     * historical data and first-activity timestamps untouched.
      *
      * @since 1.0.0
      *
@@ -929,11 +1180,16 @@ class dzcr_Crawler_Record {
             $status = ! empty( $visit['is_404'] ) ? 404 : 200;
         }
 
+		if ( $status >= 500 && $status <= 599 ) {
+			return;
+		}
+
 		/**
 		 * Filters the final response status stored for a crawler visit.
 		 *
 		 * Values outside the HTTP range are ignored in favor of the response observed
-		 * by PHP. Exceptions likewise preserve the observed response status.
+		 * by PHP. Exceptions likewise preserve the observed response status. Observed
+		 * 5xx responses never reach this filter; returning 5xx excludes the entire visit.
 		 *
 		 * @since 1.0.0
 		 *
@@ -952,11 +1208,16 @@ class dzcr_Crawler_Record {
 			$status = $unfiltered_status;
 		}
 
+		if ( $status >= 500 && $status <= 599 ) {
+			return;
+		}
+
 		$now         = (float) $visit['ts'];
-		add_option( 'dzcr_first_activity_at', (string) $now, '', false );
+		add_option( 'dzcr_first_activity_at', (string) $now, '', true );
         $ua          = (string) $visit['ua'];
         $post_id     = (int) $visit['post_id'];
 		$current_url = (string) $visit['current_url'];
+		$query_omitted = ! empty( $visit['query_omitted'] );
 		$current_url_excessive = $this->is_url_length_excessive( $current_url );
 		$stored_current_url = $this->sanitize_url_for_storage( $current_url );
 		$redirect_data = [];
@@ -988,7 +1249,7 @@ class dzcr_Crawler_Record {
 			}
 
 			$state = $this->dzcr_storage->get_state( $key );
-			if ( ! $this->should_persist_visit( $state, $stored_current_url, $status, $now ) ) {
+			if ( ! $this->should_persist_visit( $state, $stored_current_url, $status, $now, $query_omitted ) ) {
 				continue;
 			}
 
@@ -1010,6 +1271,9 @@ class dzcr_Crawler_Record {
 					'status' => $status,
 					'excessive' => $current_url_excessive,
 				];
+				if ( $query_omitted ) {
+					$history_row['query_omitted'] = true;
+				}
 				$history_row = array_merge( $history_row, $redirect_data );
 				array_unshift( $state['history'], $history_row );
 				$state['history'] = array_slice( $state['history'], 0, $this->get_recent_pages_limit() );
@@ -1021,6 +1285,9 @@ class dzcr_Crawler_Record {
 					'excessive' => $current_url_excessive,
 					'post_id'   => $post_id,
 				];
+				if ( $query_omitted ) {
+					$latest_row['query_omitted'] = true;
+				}
 				$state['latest'] = array_merge( $latest_row, $redirect_data );
 			}
 
@@ -1042,9 +1309,9 @@ class dzcr_Crawler_Record {
 	/**
 	 * Determines whether a matched visit should consume a database write.
 	 *
-	 * Rapid duplicates are suppressed only when crawler, normalized URL, and status
-	 * are identical. A generous per-crawler ceiling bounds pathological streams while
-	 * leaving distinct ordinary crawl activity intact.
+	 * Rapid duplicates are suppressed only when crawler, normalized URL, query-omission
+	 * state, and status are identical. A generous per-crawler ceiling bounds pathological
+	 * streams while leaving distinct ordinary crawl activity intact.
 	 *
 	 * @since 1.0.0
 	 *
@@ -1052,9 +1319,10 @@ class dzcr_Crawler_Record {
 	 * @param string              $url    Normalized stored URL, or empty when rejected.
 	 * @param int                 $status Final HTTP response code.
 	 * @param float               $now    Visit timestamp, including optional microseconds.
+	 * @param bool                $query_omitted Whether the source contained omitted query parameters.
 	 * @return bool Whether downstream state and metadata writes should proceed.
 	 */
-	private function should_persist_visit( array $state, string $url, int $status, float $now ): bool {
+	private function should_persist_visit( array $state, string $url, int $status, float $now, bool $query_omitted = false ): bool {
 		try {
 			/**
 			 * Filters the interval used to suppress identical retained visits.
@@ -1117,7 +1385,7 @@ class dzcr_Crawler_Record {
 			if ( $age < $burst_window ) {
 				$recent_in_burst++;
 			}
-			if ( $duplicate_window > 0 && $age < $duplicate_window && isset( $row['url'], $row['status'] ) && (string) $row['url'] === $url && (int) $row['status'] === $status ) {
+			if ( $duplicate_window > 0 && $age < $duplicate_window && isset( $row['url'], $row['status'] ) && (string) $row['url'] === $url && (int) $row['status'] === $status && ! empty( $row['query_omitted'] ) === $query_omitted ) {
 				return false;
 			}
 		}
@@ -1287,8 +1555,20 @@ class dzcr_Crawler_Record {
 		 * @param string $parent_id Parent admin-bar node identifier.
 		 * @param array  $context   Lookup mode and optional post or URL value.
 		 */
-		$add_children = function( $parent_id, $context ) use ( $wp_admin_bar ) {
-			foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
+			$add_children = function( $parent_id, $context ) use ( $wp_admin_bar ) {
+				if ( ! isset( $context['type'] ) || 'post' !== $context['type'] ) {
+					$state_keys = [];
+					foreach ( $this->get_agent_groups() as $wrap ) {
+						foreach ( array_keys( $wrap['items'] ) as $key ) {
+							if ( ! $this->is_robots_only_agent( $key ) ) {
+								$state_keys[] = $key;
+							}
+						}
+					}
+					$prime_url = isset( $context['type'], $context['url'] ) && 'url' === $context['type'] ? (string) $context['url'] : '';
+					$this->dzcr_storage->prime_states( $state_keys, $prime_url );
+				}
+				foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
 				$group_node_id = 'dzcr_crawler_group_' . sanitize_key( $group_label ) . '_' . $parent_id;
 				$agent_rows    = [];
 
@@ -1498,7 +1778,7 @@ class dzcr_Crawler_Record {
             echo '<tr class="dzcr-agent-group" data-dzcr-family="' . esc_attr( $group_label ) . '"><td colspan="6" style="background:#23282d;color:#fff;font-weight:600;">' . wp_kses_post( $header ) . '</td></tr>';
 
             foreach ( $wrap['items'] as $key => $def ) {
-                $latest = isset( $latest_by_agent[ $key ] ) ? $latest_by_agent[ $key ] : [ 'ts' => 0, 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => '', 'url_excessive' => false, 'status' => 0 ];
+				$latest = isset( $latest_by_agent[ $key ] ) ? $latest_by_agent[ $key ] : [ 'ts' => 0, 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => '', 'url_excessive' => false, 'query_omitted' => false, 'status' => 0 ];
                 $label  = isset( $def['label'] ) ? $def['label'] : $key;
 
                 $diag   = [ 'group' => '-', 'rule' => '-' ];
@@ -1569,7 +1849,7 @@ class dzcr_Crawler_Record {
 
                 foreach ( $this->get_recent_page_history( $key ) as $visit ) {
                     $visit_ts = (float) $visit['ts'];
-                    $record = [
+					$record = [
                         'ts'     => $visit_ts,
                         'url'    => (string) $visit['url'],
                         'status' => (int) $visit['status'],
@@ -1578,14 +1858,18 @@ class dzcr_Crawler_Record {
                         'group'  => (string) $group_label,
                         'agent'  => (string) $key,
                         'label'  => isset( $definition['label'] ) ? (string) $definition['label'] : (string) $key,
-                        'day'    => wp_date( 'Y-m-d', (int) floor( $visit_ts ) ),
-                        'displayTime' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) floor( $visit_ts ) ),
-                    ];
+					];
+					if ( ! empty( $visit['query_omitted'] ) ) {
+						$record['query_omitted'] = true;
+					}
 					if ( $include_redirect && ! empty( $visit['redirect_omitted'] ) ) {
 						$record['redirect_omitted'] = true;
 					} elseif ( $include_redirect && ! empty( $visit['redirect_url'] ) ) {
 						$record['redirect_url']       = (string) $visit['redirect_url'];
 						$record['redirect_excessive'] = ! empty( $visit['redirect_excessive'] );
+						if ( ! empty( $visit['redirect_query_omitted'] ) ) {
+							$record['redirect_query_omitted'] = true;
+						}
 					}
 					$records[] = $record;
                 }
@@ -1644,7 +1928,8 @@ class dzcr_Crawler_Record {
 	/**
 	 * Returns the earliest known crawler activity timestamp for explanatory UI text.
 	 *
-	 * The cached option avoids rescanning every history once an earliest date is known.
+	 * The stored option preserves the earliest date even after history expires. Reads
+	 * still scan current and legacy activity so older imported data can move it earlier.
 	 *
 	 * @since 1.0.0
 	 *
@@ -1683,7 +1968,7 @@ class dzcr_Crawler_Record {
 			}
 		}
 		if ( $earliest > 0 && (float) $stored !== $earliest ) {
-			update_option( 'dzcr_first_activity_at', (string) $earliest, false );
+			update_option( 'dzcr_first_activity_at', (string) $earliest, true );
 		}
 		return $earliest;
 	}
@@ -1735,7 +2020,257 @@ class dzcr_Crawler_Record {
 	}
 
 	/**
-	 * Renders one paginated response-status report from retained crawler history.
+	 * Selects all retained visits for a response family before display pagination.
+	 *
+	 * Uses the same normalized, current-site history for tables and downloads;
+	 * daily chart totals cannot reconstruct individual requests.
+	 *
+	 * @since 1.0.0
+	 * @param string $report Successes, redirects, or statuses.
+	 * @return array Retained visits, newest first.
+	 */
+	private function get_status_report_records( string $report ): array {
+		return array_values(
+			array_filter(
+				$this->get_recent_activity_records( '', true ),
+				/**
+				 * Keeps only rows belonging to the selected status-report family.
+				 *
+				 * @since 1.0.0
+				 *
+				 * @param array $record Retained visit row.
+				 * @return bool Whether the row belongs to the selected report.
+				 */
+				function ( $record ) use ( $report ) {
+					$status = isset( $record['status'] ) ? (int) $record['status'] : 0;
+					return $this->status_matches_report( $status, $report );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Validates export authorization before reading any retained site data.
+	 *
+	 * @since 1.0.0
+	 * @return string Allowed report identifier.
+	 */
+	private function requested_csv_report(): string {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'crawler-record' ), '', [ 'response' => 403 ] );
+		}
+		check_admin_referer( 'dzcr_download_csv' );
+		$report = isset( $_POST['report'] ) && is_string( $_POST['report'] ) ? sanitize_key( wp_unslash( $_POST['report'] ) ) : '';
+		if ( ! in_array( $report, [ 'successes', 'redirects', 'statuses' ], true ) ) {
+			wp_die( esc_html__( 'Invalid CSV report.', 'crawler-record' ), '', [ 'response' => 400 ] );
+		}
+		return $report;
+	}
+
+	/**
+	 * Streams an administrator-requested snapshot without creating a server file.
+	 *
+	 * Runs before admin page output. Authorization and an explicit report allowlist
+	 * precede history reads, which retain the storage service's legacy-read behavior.
+	 * No public or unauthenticated download action is registered.
+	 *
+	 * @since 1.0.0
+	 */
+	public function download_status_report_csv() {
+		$report   = $this->requested_csv_report();
+		$records  = $this->get_status_report_records( $report );
+		$families = [ 'successes' => '2xx', 'redirects' => '3xx', 'statuses' => '4xx' ];
+		$filename = 'crawler-record-' . $families[ $report ] . '-visits-' . gmdate( 'Ymd\THis\Z' ) . '.csv';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- This opens the HTTP response stream, not a server file; WP_Filesystem cannot provide streamed downloads.
+		$output = fopen( 'php://output', 'w' );
+		if ( false === $output ) {
+			wp_die( esc_html__( 'Unable to open the CSV download.', 'crawler-record' ) );
+		}
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=UTF-8' );
+		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
+		header( 'X-Content-Type-Options: nosniff' );
+		$this->write_status_report_csv( $output, $records, $report );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- This closes the HTTP response stream opened above, not a server file.
+		fclose( $output );
+		exit;
+	}
+
+	/**
+	 * Writes flat UTF-8 CSV rows to a caller-owned stream, using memory only.
+	 *
+	 * English headers are fixed for each report family, including empty exports.
+	 * Notes identify the requested URL or destination and describe retained
+	 * omissions rather than attempting to recover discarded data. A leading quote
+	 * neutralizes spreadsheet formulas, including those preceded by whitespace.
+	 * The reusable in-memory row buffer supplies RFC-style CRLF on PHP 7.4 too.
+	 *
+	 * @since 1.0.0
+	 * @param resource $output  Writable destination stream; remains open.
+	 * @param array    $records Normalized retained visits in export order.
+	 * @param string   $report  Authorized response family; determines columns.
+	 */
+	private function write_status_report_csv( $output, array $records, string $report ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The reusable PHP memory stream avoids server-file access and keeps export memory bounded to one row.
+		$buffer = fopen( 'php://memory', 'w+' );
+		if ( false === $buffer ) {
+			wp_die( esc_html__( 'Unable to generate the CSV download.', 'crawler-record' ) );
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes the UTF-8 marker to the caller-owned response or memory stream, never a server file.
+		fwrite( $output, "\xEF\xBB\xBF" );
+		$is_redirects = 'redirects' === $report;
+		$headers = [ 'Crawler', 'Visit time', 'Requested URL', 'HTTP status' ];
+		if ( $is_redirects ) {
+			$headers[] = 'Redirect destination';
+		}
+		$headers[] = 'Notes';
+		$this->write_csv_row( $output, $buffer, $headers );
+		foreach ( $records as $record ) {
+			$notes = [];
+			foreach ( $this->csv_url_notes( $record ) as $note ) {
+				$notes[] = 'Requested URL: ' . lcfirst( $note );
+			}
+			$row = [
+				(string) $record['label'],
+				wp_date( 'Y-m-d\TH:i:sP', (int) floor( $record['ts'] ), wp_timezone() ),
+				(string) $record['url'],
+				(string) $record['status'],
+			];
+			if ( $is_redirects ) {
+				$destination = $this->csv_destination( $record );
+				$row[] = $destination['url'];
+				foreach ( $destination['notes'] as $note ) {
+					$notes[] = 'Destination: ' . lcfirst( preg_replace( '/^Destination /', '', $note ) );
+				}
+			}
+			$row[] = implode( '; ', $notes );
+			$this->write_csv_row( $output, $buffer, $row );
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- This closes the temporary PHP memory stream opened above.
+		fclose( $buffer );
+	}
+
+	/**
+	 * Writes one formula-safe CSV row with CRLF using a reusable memory buffer.
+	 *
+	 * Explicit empty escaping preserves quotes and backslashes without PHP's
+	 * proprietary CSV escape behavior. Both streams remain caller-owned.
+	 *
+	 * @since 1.0.0
+	 * @param resource $output Writable destination stream.
+	 * @param resource $buffer Reusable read/write memory stream.
+	 * @param array    $row    Plain string cells in column order.
+	 */
+	private function write_csv_row( $output, $buffer, array $row ) {
+		foreach ( $row as &$cell ) {
+			if ( preg_match( '/^(?:[\x00-\x20]*[=+@-]|[\t\r\n])/', $cell ) ) {
+				$cell = "'" . $cell;
+			}
+		}
+		unset( $cell );
+		rewind( $buffer );
+		ftruncate( $buffer, 0 );
+		fputcsv( $buffer, $row, ',', '"', '' );
+		rewind( $buffer );
+		$line = stream_get_contents( $buffer );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes one CSV row to a caller-owned response or memory stream, never a server file.
+		fwrite( $output, substr( $line, 0, -1 ) . "\r\n" );
+	}
+
+	/**
+	 * Describes existing privacy and URL-length indicators in machine-readable exports.
+	 *
+	 * @since 1.0.0
+	 * @param array  $record Normalized visit.
+	 * @param string $prefix Optional. Redirect field prefix. Default empty.
+	 * @return array<string> Ordered notes without HTML; joined only for the final CSV field.
+	 */
+	private function csv_url_notes( array $record, string $prefix = '' ): array {
+		$notes = [];
+		if ( ! empty( $record[ $prefix . 'excessive' ] ) ) {
+			$notes[] = 'Address shortened';
+		}
+		if ( ! empty( $record[ $prefix . 'query_omitted' ] ) ) {
+			$notes[] = 'Parameters omitted';
+		}
+		return $notes;
+	}
+
+	/**
+	 * Separates a retained redirect destination from its availability notes.
+	 *
+	 * A 304 is not a redirect. Legacy metadata must not imply a destination for it.
+	 *
+	 * @since 1.0.0
+	 * @param array $record Normalized visit.
+	 * @return array{url:string,notes:array<string>} Plain destination and ordered notes.
+	 */
+	private function csv_destination( array $record ): array {
+		$status = (int) $record['status'];
+		if ( $status < 300 || $status >= 400 || 304 === $status ) {
+			return [ 'url' => '', 'notes' => [] ];
+		}
+		if ( ! empty( $record['redirect_omitted'] ) ) {
+			return [ 'url' => '', 'notes' => [ 'Destination omitted: address too long' ] ];
+		}
+		if ( empty( $record['redirect_url'] ) ) {
+			return [ 'url' => '', 'notes' => [ 'Destination not recorded' ] ];
+		}
+		return [ 'url' => (string) $record['redirect_url'], 'notes' => $this->csv_url_notes( $record, 'redirect_' ) ];
+	}
+
+	/**
+	 * Formats a standalone destination cell for the flattened 3xx report.
+	 *
+	 * @since 1.0.0
+	 * @param array $record Normalized retained visit.
+	 * @return string Safe HTML preserving destination availability and URL safety.
+	 */
+	private function format_report_destination( array $record ): string {
+		if ( 304 === (int) $record['status'] ) {
+			return '<em>' . esc_html__( 'Not applicable', 'crawler-record' ) . '</em>';
+		}
+		if ( ! empty( $record['redirect_omitted'] ) ) {
+			return '<em>' . esc_html__( 'Address is too long- destination not shown.', 'crawler-record' ) . '</em>';
+		}
+		if ( empty( $record['redirect_url'] ) ) {
+			return '<em>' . esc_html__( 'Destination not recorded', 'crawler-record' ) . '</em>';
+		}
+		return $this->format_crawl_url( (string) $record['redirect_url'], ! empty( $record['redirect_excessive'] ), true, ! empty( $record['redirect_query_omitted'] ) );
+	}
+
+	/**
+	 * Renders an explicit full-report download form beside the retained-visit table.
+	 *
+	 * Uses no HTML IDs so upper and lower controls can coexist. Both forms submit
+	 * the same authorized report action and identify its response family in the label;
+	 * display pagination never limits exports.
+	 *
+	 * @since 1.0.0
+	 * @param string $report Current report identifier.
+	 */
+	private function render_csv_download_form( string $report ) {
+		$labels = [
+			'successes' => __( 'Download 2xx CSV', 'crawler-record' ),
+			'redirects' => __( 'Download 3xx CSV', 'crawler-record' ),
+			'statuses'  => __( 'Download 4xx CSV', 'crawler-record' ),
+		];
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="dzcr_download_csv"><input type="hidden" name="report" value="' . esc_attr( $report ) . '">';
+		echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( 'dzcr_download_csv' ) ) . '">';
+		echo '<p><button type="submit" class="button button-secondary">' . esc_html( $labels[ $report ] ) . '</button></p>';
+		echo '</form>';
+	}
+
+	/**
+	 * Renders paginated visits with full-report download controls beside the table.
+	 *
+	 * Empty reports offer no download controls. Only page one has an upper download
+	 * control; the final control shares a footer
+	 * with pagination and is aligned to the right even on reports with one page.
+	 * Later pages display their page number. The dashboard is restricted to page one
+	 * because its charts and URL summary
+	 * describe the complete report rather than the current slice of retained visits.
 	 *
 	 * @since 1.0.0
 	 *
@@ -1762,23 +2297,7 @@ class dzcr_Crawler_Record {
 		$report_initial = $report_start >= $report_oldest && $report_start < time() + DAY_IN_SECONDS;
 		$report_since = $report_initial ? wp_date( get_option( 'date_format' ), (int) $report_start, wp_timezone() ) : '';
 		[ $title, $slug ] = $report_data[ $report ];
-		$records = array_values(
-			array_filter(
-				$this->get_recent_activity_records( '', true ),
-				/**
-				 * Keeps only rows belonging to the selected status-report family.
-				 *
-				 * @since 1.0.0
-				 *
-				 * @param array $record Retained visit row.
-				 * @return bool Whether the row belongs to the selected report.
-				 */
-				function( $record ) use ( $report ) {
-					$status = isset( $record['status'] ) ? (int) $record['status'] : 0;
-					return $this->status_matches_report( $status, $report );
-				}
-			)
-		);
+		$records = $this->get_status_report_records( $report );
 
 		$per_page    = 50;
 		$total       = count( $records );
@@ -1789,19 +2308,18 @@ class dzcr_Crawler_Record {
 		$rows        = array_slice( $records, ( $paged - 1 ) * $per_page, $per_page );
 
 		echo '<div class="wrap"><h1>' . esc_html( $title ) . '</h1>';
-		if ( $is_successes || $is_redirects || $is_statuses ) {
-			$intro_class = $is_redirects ? ' dzcr-report-intro-redirects' : ( $is_statuses ? ' dzcr-report-intro-errors' : '' );
-			$intro_label = $is_redirects
-				? __( 'About redirected crawler visits', 'crawler-record' )
-				: ( $is_statuses ? __( 'About crawler request errors', 'crawler-record' ) : __( 'About successful crawler visits', 'crawler-record' ) );
-			echo '<section class="dzcr-report-intro' . esc_attr( $intro_class ) . '" aria-label="' . esc_attr( $intro_label ) . '">';
-		}
+
+		$intro_class = $is_redirects ? ' dzcr-report-intro-redirects' : ( $is_statuses ? ' dzcr-report-intro-errors' : '' );
+		$intro_label = $is_redirects
+			? __( 'About redirected crawler visits', 'crawler-record' )
+			: ( $is_statuses ? __( 'About crawler request errors', 'crawler-record' ) : __( 'About successful crawler visits', 'crawler-record' ) );
+		echo '<section class="dzcr-report-intro' . esc_attr( $intro_class ) . '" aria-label="' . esc_attr( $intro_label ) . '">';
 		if ( $is_successes ) {
 			echo '<p>' . esc_html__( 'These are requests that your site completed successfully. A 2xx response usually means the crawler was able to reach the requested page, post, or file as intended.', 'crawler-record' ) . '</p>';
 			echo '<p><strong>' . esc_html__( 'Why it matters:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Successful visits show that crawlers can access and read these pages on your site. This is normally a positive result and usually does not require any action.', 'crawler-record' ) . '</p>';
 			echo '<p><strong>' . esc_html__( 'What to do:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Review this report to confirm that crawlers are reaching the content you expect. If an important page is missing, check whether the crawler has visited recently and whether your robots.txt rules allow access.', 'crawler-record' ) . '</p>';
 		} elseif ( $is_redirects ) {
-			echo '<p>' . esc_html__( 'These requests were sent to a different URL instead of being served at the original address. A 3xx response tells the crawler that the requested page or file has moved or should be reached somewhere else.', 'crawler-record' ) . '</p>';
+			echo '<p>' . esc_html__( 'These requests returned a 3xx response. Most indicate that the crawler should use another address; 304 Not Modified means its cached copy is still valid and has no redirect destination.', 'crawler-record' ) . '</p>';
 			echo '<p><strong>' . esc_html__( 'Why it matters:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Redirects are often intentional, especially after a page moves or a URL changes. Outdated links, incorrect destinations, or chains of several redirects can make it harder for crawlers to reach the final page efficiently.', 'crawler-record' ) . '</p>';
 			echo '<p><strong>' . esc_html__( 'What to do:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Review the most frequently redirected URLs and, when available, their destinations. Confirm that each crawler is being sent to the page you expect. If a redirect is intentional and reaches the correct page, no action is needed. If it looks unexpected, use the requested URL and destination as a starting point for further investigation.', 'crawler-record' ) . '</p>';
 		} elseif ( $is_statuses ) {
@@ -1809,11 +2327,20 @@ class dzcr_Crawler_Record {
 			echo '<p><strong>' . esc_html__( 'Why it matters:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Crawlers cannot read content at a URL that returns a 4xx response. Some of these responses are expected—for example, when a crawler requests an invalid URL or content that was intentionally removed. They deserve attention when the requested page should be available or the same unsuccessful URL appears repeatedly.', 'crawler-record' ) . '</p>';
 			echo '<p><strong>' . esc_html__( 'What to do:', 'crawler-record' ) . '</strong> ' . esc_html__( 'Review the most frequently requested URLs and the response shown for each one. If a page should still be available, open the URL to confirm the problem and then correct the URL or restore the page. If the page has permanently moved or been replaced, add a 301 redirect to the most relevant working page. If the page was intentionally removed or access was intentionally blocked, no action may be needed.', 'crawler-record' ) . '</p>';
 		}
-		if ( $is_successes || $is_redirects || $is_statuses ) {
-			echo '<p>' . esc_html__( 'Each row is a historical observation of one retained request. The same URL can appear in more than one report if the site returned different responses at different times.', 'crawler-record' ) . '</p>';
-			echo '</section>';
+		echo '<p>' . esc_html__( 'Each row is a historical observation of one retained request. The same URL can appear in more than one report if the site returned different responses at different times.', 'crawler-record' ) . '</p>';
+		echo '</section>';
+		if ( 1 === $paged ) {
+			$this->render_recent_activity_dashboard( '', $report, $records, null, $report_start );
 		}
-		$this->render_recent_activity_dashboard( '', $report, $records );
+		if ( $paged > 1 ) {
+			/* translators: %d: current page of retained visits. */
+			echo '<h2>' . esc_html( sprintf( __( 'Page %d', 'crawler-record' ), $paged ) ) . '</h2>';
+		}
+		if ( 1 === $paged && ! empty( $rows ) ) {
+			echo '<div class="dzcr-report-download-top">';
+			$this->render_csv_download_form( $report );
+			echo '</div>';
+		}
 		if ( empty( $rows ) ) {
 			$empty_message = $is_successes
 				? __( 'No successful crawler visits have been recorded in the available data yet.', 'crawler-record' )
@@ -1834,51 +2361,59 @@ class dzcr_Crawler_Record {
 			}
 			echo '<div class="notice notice-info"><p>' . esc_html( $empty_message ) . '</p></div>';
 		} else {
-			echo '<div class="dzcr-report-table-wrap"><table class="widefat striped dzcr-report-table">';
+			echo '<div class="dzcr-report-table-wrap"><table class="widefat striped dzcr-report-table' . ( $is_redirects ? ' dzcr-report-table-redirects' : '' ) . '">';
 			echo '<caption class="screen-reader-text">' . esc_html( $title ) . '</caption>';
-			$friendly_headings = $is_successes || $is_redirects || $is_statuses;
-			$crawler_heading  = $friendly_headings ? __( 'Crawler', 'crawler-record' ) : __( 'User-Agent', 'crawler-record' );
-			$time_heading     = $friendly_headings ? __( 'Visit time', 'crawler-record' ) : __( 'Timestamp', 'crawler-record' );
-			$url_heading      = $is_redirects ? __( 'Requested URL and destination', 'crawler-record' ) : ( $is_statuses ? __( 'Requested URL', 'crawler-record' ) : __( 'URL', 'crawler-record' ) );
-			$status_heading   = $friendly_headings ? __( 'Response', 'crawler-record' ) : __( 'HTTP Status', 'crawler-record' );
+			$crawler_heading  = __( 'Crawler', 'crawler-record' );
+			$time_heading     = __( 'Visit time', 'crawler-record' );
+			$url_heading      = $is_redirects || $is_statuses ? __( 'Requested URL', 'crawler-record' ) : __( 'URL', 'crawler-record' );
+			$destination_heading = __( 'Redirect destination', 'crawler-record' );
+			$status_heading   = __( 'Response', 'crawler-record' );
 			echo '<thead><tr><th scope="col">' . esc_html( $crawler_heading ) . '</th>';
 			echo '<th scope="col">' . esc_html( $time_heading ) . '</th>';
 			echo '<th scope="col">' . esc_html( $url_heading ) . '</th>';
+			if ( $is_redirects ) {
+				echo '<th scope="col">' . esc_html( $destination_heading ) . '</th>';
+			}
 			echo '<th scope="col">' . esc_html( $status_heading ) . '</th></tr></thead><tbody>';
 
 			foreach ( $rows as $record ) {
-				$url_html = $is_redirects
-					? $this->format_visit_page( $record )
-					: $this->format_crawl_url( (string) $record['url'], ! empty( $record['excessive'] ) );
+				$url_html = $this->format_crawl_url( (string) $record['url'], ! empty( $record['excessive'] ), false, ! empty( $record['query_omitted'] ) );
 				echo '<tr>';
 				echo '<td data-label="' . esc_attr( $crawler_heading ) . '"><strong><a href="' . esc_url( $this->agent_detail_url( (string) $record['agent'] ) ) . '">' . esc_html( $record['label'] ) . '</a></strong></td>';
 				echo '<td data-label="' . esc_attr( $time_heading ) . '">' . wp_kses_post( $this->format_last_seen_cell( (float) $record['ts'] ) ) . '</td>';
 				echo '<td data-label="' . esc_attr( $url_heading ) . '">' . wp_kses_post( $url_html ) . '</td>';
+				if ( $is_redirects ) {
+					echo '<td data-label="' . esc_attr( $destination_heading ) . '">' . wp_kses_post( $this->format_report_destination( $record ) ) . '</td>';
+				}
 				echo '<td data-label="' . esc_attr( $status_heading ) . '">' . wp_kses_post( $this->format_http_status_badge( (int) $record['status'] ) ) . '</td>';
 				echo '</tr>';
 			}
 			echo '</tbody></table></div>';
 		}
-
-		if ( $total_pages > 1 ) {
-			$base = add_query_arg(
-				[ 'page' => $slug, 'paged' => 999999999 ],
-				admin_url( 'admin.php' )
-			);
-			$links = paginate_links(
-				[
-					'base'      => str_replace( '999999999', '%#%', $base ),
-					'format'    => '',
-					'current'   => $paged,
-					'total'     => $total_pages,
-					'prev_text' => __( '&laquo; Previous', 'crawler-record' ),
-					'next_text' => __( 'Next &raquo;', 'crawler-record' ),
-					'type'      => 'list',
-				]
-			);
-			if ( is_string( $links ) ) {
-				echo '<nav class="dzcr-pagination" aria-label="' . esc_attr__( 'Report pagination', 'crawler-record' ) . '">' . wp_kses_post( $links ) . '</nav>';
+		if ( ! empty( $records ) ) {
+			echo '<div class="dzcr-report-footer">';
+			if ( $total_pages > 1 ) {
+				$base = add_query_arg(
+					[ 'page' => $slug, 'paged' => 999999999 ],
+					admin_url( 'admin.php' )
+				);
+				$links = paginate_links(
+					[
+						'base'      => str_replace( '999999999', '%#%', $base ),
+						'format'    => '',
+						'current'   => $paged,
+						'total'     => $total_pages,
+						'prev_text' => __( '&laquo; Previous', 'crawler-record' ),
+						'next_text' => __( 'Next &raquo;', 'crawler-record' ),
+						'type'      => 'list',
+					]
+				);
+				if ( is_string( $links ) ) {
+					echo '<nav class="dzcr-pagination" aria-label="' . esc_attr__( 'Report pagination', 'crawler-record' ) . '">' . wp_kses_post( $links ) . '</nav>';
+				}
 			}
+			$this->render_csv_download_form( $report );
+			echo '</div>';
 		}
 		if ( $is_successes ) {
 			echo '<section class="dzcr-data-notes" aria-labelledby="dzcr-success-data-notes-title">';
@@ -1908,8 +2443,10 @@ class dzcr_Crawler_Record {
      * @param string     $mode             Optional. Report mode. Default 'main'.
      * @param array|null $records_override Optional. Pre-filtered report records. Default null.
      * @param array|null $latest_by_agent  Optional. Latest crawler states. Default null.
+     * @param float|null $first_activity_override Optional. Already scanned current-site timestamp,
+     *                                           including zero for no known activity. Default null.
      */
-    private function render_recent_activity_dashboard( string $agent_key = '', string $mode = 'main', $records_override = null, $latest_by_agent = null ) {
+    private function render_recent_activity_dashboard( string $agent_key = '', string $mode = 'main', $records_override = null, $latest_by_agent = null, ?float $first_activity_override = null ) {
         if ( '' !== $agent_key && 'main' === $mode ) {
             $mode = 'agent';
         }
@@ -1948,7 +2485,7 @@ class dzcr_Crawler_Record {
         $timeline = [];
         $timezone = wp_timezone();
         $today    = new DateTimeImmutable( 'today', $timezone );
-		$first_activity = 'agent' === $mode ? 0.0 : $this->first_activity_timestamp();
+		$first_activity = 'agent' === $mode ? 0.0 : ( null !== $first_activity_override ? $first_activity_override : $this->first_activity_timestamp() );
 		$window_start   = $today->modify( '-27 days' );
 		$initial_window = $first_activity >= $window_start->getTimestamp() && $first_activity < $today->modify( '+1 day' )->getTimestamp();
 		$first_date     = $initial_window ? new DateTimeImmutable( wp_date( 'Y-m-d', (int) $first_activity, $timezone ), $timezone ) : $window_start;
@@ -1999,6 +2536,7 @@ class dzcr_Crawler_Record {
 		}
 
         $dashboard_config = [
+            'summary'  => 'main' === $mode ? DZCR_Monthly_Report::calculate( array( 'aggregates' => $aggregates, 'states' => $agent_states ) ) : null,
             'mode'     => $mode,
             'records'  => $records,
 			'aggregates' => $aggregates,
@@ -2010,8 +2548,9 @@ class dzcr_Crawler_Record {
                 'none'          => __( 'No crawler visits match this filter.', 'crawler-record' ),
 				'noActivityYet' => __( 'No crawler activity has been recorded yet. This chart will begin with the first recorded visit.', 'crawler-record' ),
                 'notRecorded'   => __( 'Not recorded', 'crawler-record' ),
-				'excessive'     => __( 'Long address — shortened and not linked', 'crawler-record' ),
-				'unrecognizedHost' => __( 'Different site address — not linked', 'crawler-record' ),
+					'excessive'     => __( 'Long address — shortened and not linked', 'crawler-record' ),
+					'unrecognizedHost' => __( 'Different site address — not linked', 'crawler-record' ),
+					'queryOmitted'  => __( 'Parameters omitted', 'crawler-record' ),
                 'activityTitle' => $activity_title,
                 'timelineTitle' => $timeline_title,
 					'donutAria'     => __( 'Response-code distribution for crawler visits during the last 28 days', 'crawler-record' ),
@@ -2180,11 +2719,15 @@ class dzcr_Crawler_Record {
      * @param string $url Candidate absolute URL.
      * @return string Sanitized, length-bounded URL, or an empty string when invalid.
      */
-    private function sanitize_url_for_storage( string $url ): string {
-        $url = esc_url_raw( $url );
-        if ( '' === $url ) {
-            return '';
-        }
+	private function sanitize_url_for_storage( string $url ): string {
+		$url = esc_url_raw( $url );
+		if ( '' === $url ) {
+			return '';
+		}
+		$url = $this->filter_url_query_for_storage( $url );
+		if ( '' === $url ) {
+			return '';
+		}
 
         if ( $this->is_url_length_rejected( $url ) ) {
             return '';
@@ -2277,12 +2820,15 @@ class dzcr_Crawler_Record {
                 $status = 0;
             }
 
-            $clean_row = [
+			$clean_row = [
                 'ts'     => $ts,
                 'url'    => $url,
                 'status' => $status,
-                'excessive' => $excessive,
-            ];
+				'excessive' => $excessive,
+			];
+			if ( ! empty( $row['query_omitted'] ) ) {
+				$clean_row['query_omitted'] = true;
+			}
 
 			if ( $status >= 300 && $status < 400 && 304 !== $status ) {
 				$raw_redirect = isset( $row['redirect_url'] ) && is_scalar( $row['redirect_url'] ) ? (string) $row['redirect_url'] : '';
@@ -2293,6 +2839,9 @@ class dzcr_Crawler_Record {
 					if ( '' !== $redirect_url ) {
 						$clean_row['redirect_url']       = $redirect_url;
 						$clean_row['redirect_excessive'] = ! empty( $row['redirect_excessive'] ) || $this->is_url_length_excessive( $raw_redirect );
+						if ( ! empty( $row['redirect_query_omitted'] ) ) {
+							$clean_row['redirect_query_omitted'] = true;
+						}
 					}
 				}
 			}
@@ -2390,7 +2939,7 @@ class dzcr_Crawler_Record {
 
         $label   = $this->get_label_for_key( $key );
         $history = $this->get_recent_page_history( $key );
-		$definition = $this->dzcr_registry->flat()[ $key ];
+		$definition = $this->get_registry()->flat()[ $key ];
 
         echo '<h1>' . esc_html( $label ) . '</h1>';
 		if ( ! empty( $definition['description'] ) ) {
@@ -2506,7 +3055,7 @@ class dzcr_Crawler_Record {
      * @return array<string> The list of UA strings to check in robots.txt.
      */
 	private function robots_tokens_for_key(string $key): array {
-		$definitions = $this->dzcr_registry->flat();
+		$definitions = $this->get_registry()->flat();
 		return isset( $definitions[ $key ]['robots_tokens'] ) && is_array( $definitions[ $key ]['robots_tokens'] ) ? $definitions[ $key ]['robots_tokens'] : array();
     }
 
@@ -2522,7 +3071,7 @@ class dzcr_Crawler_Record {
      * @return bool True when the bot is robots‑only.
      */
 	private function is_robots_only_agent( string $key ): bool {
-		$definitions = $this->dzcr_registry->flat();
+		$definitions = $this->get_registry()->flat();
 		return isset( $definitions[ $key ]['type'] ) && 'robots-only' === $definitions[ $key ]['type'];
     }
 
@@ -2650,10 +3199,10 @@ class dzcr_Crawler_Record {
         if ( null === $robots ) {
             return [ 'state' => 'unknown', 'reason' => __( 'Could not generate robots.txt locally', 'crawler-record' ) ];
         }
-		$definitions = $this->dzcr_registry->flat();
+		$definitions = $this->get_registry()->flat();
 		$fallback_tokens = isset( $definitions[ $agent_key ]['fallback'] ) ? $definitions[ $agent_key ]['fallback'] : [];
 		try {
-			$result = $this->dzcr_robots_evaluator->evaluate( $robots, $this->robots_tokens_for_key( $agent_key ), is_string( $path ) ? $path : '/', $fallback_tokens );
+			$result = $this->get_robots_evaluator()->evaluate( $robots, $this->robots_tokens_for_key( $agent_key ), is_string( $path ) ? $path : '/', $fallback_tokens );
 		} catch ( Throwable $error ) {
 			if ( is_array( $diag ) ) {
 				$diag['source'] = $robots_source ?: '-';
@@ -2728,7 +3277,7 @@ class dzcr_Crawler_Record {
      * @return string Safe HTML status badge.
      */
     private function format_http_status_badge( $status ) {
-		return $this->dzcr_admin_presenter->http_status_badge( $status );
+		return $this->get_admin_presenter()->http_status_badge( $status );
     }
 
     /**
@@ -2736,34 +3285,40 @@ class dzcr_Crawler_Record {
      *
      * @since 1.0.0
      *
-     * @param string $url Stored URL or URL prefix.
-     * @param bool   $excessive      Optional. Whether the URL was shortened. Default false.
-     * @param bool   $allow_external Optional. Whether external redirects may link. Default false.
-     * @return string Safe HTML for the URL report cell.
-     */
-    private function format_crawl_url( string $url, bool $excessive = false, bool $allow_external = false ): string {
+	 * @param string $url Stored URL or URL prefix.
+	 * @param bool   $excessive      Optional. Whether the URL was shortened. Default false.
+	 * @param bool   $allow_external Optional. Whether external redirects may link. Default false.
+	 * @param bool   $query_omitted  Optional. Whether query parameters were omitted. Default false.
+	 * @return string Safe HTML for the URL report cell.
+	 */
+	private function format_crawl_url( string $url, bool $excessive = false, bool $allow_external = false, bool $query_omitted = false ): string {
+		$omitted_badge = $query_omitted
+			? ' <span class="dzcr-query-omitted-badge">' . esc_html__( 'Parameters omitted', 'crawler-record' ) . '</span>'
+			: '';
 		if ( $excessive ) {
-			return '<code style="white-space:normal;word-break:break-all;">' . esc_html( $url ) . '&hellip;</code>'
+			return '<code style="white-space:normal;word-break:break-all;">' . esc_html( $url ) . '&hellip;</code>' . $omitted_badge
 				. '<br><em>' . esc_html__( 'Long address — shortened and not linked', 'crawler-record' ) . '</em>';
-        }
+		}
 
 		$is_local = $this->is_local_crawl_url( $url );
 		if ( ! $allow_external && ! $is_local ) {
-			return '<code style="white-space:normal;word-break:break-all;">' . esc_html( $url ) . '</code><br><em>' . esc_html__( 'Different site address — not linked', 'crawler-record' ) . '</em>';
+			return '<code style="white-space:normal;word-break:break-all;">' . esc_html( $url ) . '</code>' . $omitted_badge . '<br><em>' . esc_html__( 'Different site address — not linked', 'crawler-record' ) . '</em>';
 		}
 		if ( $allow_external && ! $is_local ) {
-			return '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $url ) . '</a>'
+			return '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $url ) . '</a>' . $omitted_badge
 				. '<br><em>' . esc_html__( 'Leads to another site — opens in a new tab', 'crawler-record' ) . '</em>';
 		}
 
-        return '<a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a>';
+		return '<a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a>' . $omitted_badge;
     }
 
 	/**
 	 * Checks whether a recorded source URL belongs to the configured home or site host.
 	 *
-	 * Source URLs failing this check are displayed as text rather than administrator-
-	 * clickable links, providing a second boundary behind request-authority validation.
+	 * A configured hostname and its leading-www counterpart are equivalent only for
+	 * report-link presentation. This does not change the retained request URL or its
+	 * response classification. Filter-approved aliases remain outside this boundary.
+	 * Other source URLs are displayed as text rather than administrator-clickable links.
 	 *
 	 * @since 1.0.0
 	 *
@@ -2775,8 +3330,25 @@ class dzcr_Crawler_Record {
 		if ( ! is_string( $host ) || '' === $host ) {
 			return false;
 		}
-		$allowed = array_filter( array( wp_parse_url( home_url( '/' ), PHP_URL_HOST ), wp_parse_url( site_url( '/' ), PHP_URL_HOST ) ), 'is_string' );
-		return in_array( strtolower( $host ), array_map( 'strtolower', $allowed ), true );
+
+		$allowed = array();
+		foreach ( array( home_url( '/' ), site_url( '/' ) ) as $configured_url ) {
+			$configured_host = wp_parse_url( $configured_url, PHP_URL_HOST );
+			if ( ! is_string( $configured_host ) || '' === $configured_host ) {
+				continue;
+			}
+
+			$allowed[]   = strtolower( $configured_host );
+			$counterpart = $this->www_counterpart_authority( $configured_host );
+			if ( '' !== $counterpart ) {
+				$counterpart_host = wp_parse_url( 'http://' . $counterpart, PHP_URL_HOST );
+				if ( is_string( $counterpart_host ) && '' !== $counterpart_host ) {
+					$allowed[] = strtolower( $counterpart_host );
+				}
+			}
+		}
+
+		return in_array( strtolower( $host ), array_unique( $allowed ), true );
 	}
 
 	/**
@@ -2790,7 +3362,9 @@ class dzcr_Crawler_Record {
 	private function format_visit_page( array $visit ): string {
 		$output = $this->format_crawl_url(
 			isset( $visit['url'] ) ? (string) $visit['url'] : '',
-			! empty( $visit['excessive'] )
+			! empty( $visit['excessive'] ),
+			false,
+			! empty( $visit['query_omitted'] )
 		);
 		$status = isset( $visit['status'] ) ? (int) $visit['status'] : 0;
 		if ( $status < 300 || $status >= 400 || 304 === $status ) {
@@ -2804,12 +3378,15 @@ class dzcr_Crawler_Record {
 				return $output
 					. '<div class="dzcr-redirect-destination"><strong>'
 					. esc_html__( 'Redirect Destination.', 'crawler-record' )
-					. '</strong></div>';
+					. '</strong>'
+					. ( ! empty( $visit['redirect_query_omitted'] ) ? ' <span class="dzcr-query-omitted-badge">' . esc_html__( 'Parameters omitted', 'crawler-record' ) . '</span>' : '' )
+					. '</div>';
 			}
 			$destination = $this->format_crawl_url(
 				(string) $visit['redirect_url'],
 				! empty( $visit['redirect_excessive'] ),
-				true
+				true,
+				! empty( $visit['redirect_query_omitted'] )
 			);
 		} else {
 			return $output;
@@ -2833,7 +3410,7 @@ class dzcr_Crawler_Record {
      * @return string The formatted cell content; if $ts is falsy, “Not Yet” is returned.
      */
     private function format_last_seen_cell( $ts ) {
-		return $this->dzcr_admin_presenter->last_seen( $ts );
+		return $this->get_admin_presenter()->last_seen( $ts );
     }
 
     /**
@@ -2850,7 +3427,7 @@ class dzcr_Crawler_Record {
      * @return string The formatted admin‑bar line.
      */
     private function format_admin_bar_line( $label, $ts, $suffix = '' ) {
-		return $this->dzcr_admin_presenter->admin_bar_line( $label, $ts, $suffix );
+		return $this->get_admin_presenter()->admin_bar_line( $label, $ts, $suffix );
     }
 
 	/**
@@ -2985,7 +3562,7 @@ class dzcr_Crawler_Record {
      *
      * @since 1.0.0
      *
-     * @param array{ts:float,type:string,post_id:int,url:string,ua:string,url_excessive:bool} $latest
+	 * @param array{ts:float,type:string,post_id:int,url:string,ua:string,url_excessive:bool,query_omitted:bool} $latest
      *        Latest crawler context from compute_agent_latest().
      * @return string The safe HTML for the link or a dash.
      */
@@ -2999,10 +3576,10 @@ class dzcr_Crawler_Record {
 				return '<em>' . esc_html__( 'Address not shown because it is unusually long', 'crawler-record' ) . '</em>';
             }
             $excessive = $this->is_url_length_excessive( (string) $url );
-            return $this->format_crawl_url( $this->sanitize_url_for_storage( (string) $url ), $excessive );
+			return $this->format_crawl_url( $this->sanitize_url_for_storage( (string) $url ), $excessive, false, ! empty( $latest['query_omitted'] ) );
         }
         if ( 'url' === $latest['type'] && ! empty( $latest['url'] ) ) {
-            return $this->format_crawl_url( (string) $latest['url'], ! empty( $latest['url_excessive'] ) );
+			return $this->format_crawl_url( (string) $latest['url'], ! empty( $latest['url_excessive'] ), false, ! empty( $latest['query_omitted'] ) );
         }
         return '<em>-</em>';
     }
@@ -3016,17 +3593,17 @@ class dzcr_Crawler_Record {
      * @since 1.0.0
      *
      * @param string $key Internal bot identifier.
-     * @return array{ts:float,type:string,post_id:int,url:string,ua:string,url_excessive:bool,status:int}
+	 * @return array{ts:float,type:string,post_id:int,url:string,ua:string,url_excessive:bool,query_omitted:bool,status:int}
      *        Most recent normalized crawler context.
      */
 	private function compute_agent_latest( $key ) {
 		$state  = $this->dzcr_storage->get_state( $key );
 		$latest = isset( $state['latest'] ) && is_array( $state['latest'] ) ? $state['latest'] : [];
 		if ( empty( $latest['ts'] ) || empty( $latest['url'] ) ) {
-			return [ 'ts' => (float) $state['last_seen'], 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => (string) $state['last_ua'], 'url_excessive' => false, 'status' => 0 ];
+			return [ 'ts' => (float) $state['last_seen'], 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => (string) $state['last_ua'], 'url_excessive' => false, 'query_omitted' => false, 'status' => 0 ];
 		}
 		if ( (float) $state['last_seen'] > (float) $latest['ts'] ) {
-			return [ 'ts' => (float) $state['last_seen'], 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => (string) $state['last_ua'], 'url_excessive' => false, 'status' => 0 ];
+			return [ 'ts' => (float) $state['last_seen'], 'type' => 'none', 'post_id' => 0, 'url' => '', 'ua' => (string) $state['last_ua'], 'url_excessive' => false, 'query_omitted' => false, 'status' => 0 ];
 		}
 		$post_id = isset( $latest['post_id'] ) ? (int) $latest['post_id'] : 0;
 		return [
@@ -3036,6 +3613,7 @@ class dzcr_Crawler_Record {
 			'url'            => (string) $latest['url'],
 			'ua'             => isset( $latest['ua'] ) ? (string) $latest['ua'] : (string) $state['last_ua'],
 			'url_excessive'  => ! empty( $latest['excessive'] ),
+			'query_omitted'  => ! empty( $latest['query_omitted'] ),
 			'status'         => isset( $latest['status'] ) ? (int) $latest['status'] : 0,
 		];
 	}
