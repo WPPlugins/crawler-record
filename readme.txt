@@ -4,7 +4,7 @@ Tags: googlebot, gptbot, seo, robots, crawling
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Crawler Record tells you the last time each of the most common search/LLM chatbots visited (Google, ChatGPT, etc) and the pages at which they looked. 
@@ -85,7 +85,17 @@ Several factors contribute, including your website's authority, popularity, inte
 3. Delve into successful visits (2xx HTTP response codes) of crawlers.
 4. The dashboard lists common crawlers from platforms such as Google, Bing, ChatGPT/OpenAI, Claude/Anthropic, and many more.
 
+== Upgrade Notice ==
+
+= 1.1.1 =
+
+Important: Version 1.1.1 restores plugin initialization, crawler recording, and the admin interfaces affected by a packaging problem in 1.1.0.
+
 == Changelog ==
+= 1.1.1 =
+
+* Fixed a packaging issue that prevented Crawler Record from initializing, restoring crawler recording and its admin menu, editor box, dashboard, and front-end admin bar.
+
 = 1.1.0 =
 
 * Added optional monthly crawler reports to selected admins.

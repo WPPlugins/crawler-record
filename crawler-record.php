@@ -3,7 +3,7 @@
  * Plugin Name: Crawler Record
  * Plugin URI:  https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/
  * Description: See when common search and AI crawlers visit your WordPress site, which pages they request, and how your site responds.
- * Version:     1.1.0
+ * Version:     1.1.1
  * Requires at least: 6.4
  * Tested up to: 7.1
  * Requires PHP: 8.2
@@ -28,7 +28,7 @@ if ( ! defined( 'DZCR_CRAWLER_RECORD_VERSION' ) ) {
 	 *
 	 * @since 1.0.0
 	 */
-	define( 'DZCR_CRAWLER_RECORD_VERSION', '1.1.0' );
+	define( 'DZCR_CRAWLER_RECORD_VERSION', '1.1.1' );
 }
 if ( ! defined( 'DZCR_ADMIN_SLUG' ) ) {
 	/**
