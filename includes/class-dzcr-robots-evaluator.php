@@ -12,15 +12,79 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! class_exists( 'DZCR_Robots_Evaluator', false ) ) {
 	/**
-	 * Parses local robots.txt content and evaluates crawler access for one path.
+	 * Parses local robots.txt content for crawler access and usage-policy evaluation.
 	 *
 	 * The evaluator is deliberately free of filesystem and HTTP access. The controller
-	 * supplies the active robots.txt bytes and registry tokens, keeping retrieval,
-	 * policy evaluation, and presentation as separate responsibilities.
+	 * supplies the active robots.txt bytes and relevant tokens, keeping retrieval,
+	 * crawler or usage-policy evaluation, and presentation as separate responsibilities.
 	 *
 	 * @since 1.0.0
 	 */
 	final class DZCR_Robots_Evaluator {
+		/**
+		 * Summarizes rules bound to one exact usage-policy token.
+		 *
+		 * Wildcard crawler groups are intentionally excluded because usage-policy
+		 * tokens are independent of crawler traffic rules. Duplicate exact groups
+		 * are combined in source order, matching RFC 9309 group selection.
+		 *
+		 * @since 1.2.0
+		 *
+		 * @param string $contents Raw robots.txt bytes.
+		 * @param string $token    Exact usage-policy token.
+		 * @return array{present:bool,agents:string[],allow:string[],disallow:string[]} Policy rules.
+		 */
+		public function policy_summary( $contents, $token ) {
+			$groups  = $this->matching_policy_groups( $this->parse( (string) $contents ), $token );
+			$summary = array(
+				'present'  => ! empty( $groups ),
+				'agents'   => array(),
+				'allow'    => array(),
+				'disallow' => array(),
+			);
+
+			foreach ( $groups as $group ) {
+				$summary['agents'] = array_merge( $summary['agents'], $group['agents'] );
+				foreach ( $group['rules'] as $rule ) {
+					$summary[ $rule['type'] ][] = $rule['path'];
+				}
+			}
+			$summary['agents']   = array_values( array_unique( $summary['agents'] ) );
+			$summary['allow']    = array_values( array_unique( $summary['allow'] ) );
+			$summary['disallow'] = array_values( array_unique( $summary['disallow'] ) );
+			return $summary;
+		}
+
+		/**
+		 * Evaluates one path against an exact usage-policy token.
+		 *
+		 * A missing token means no preference was expressed. When the token exists,
+		 * ordinary robots longest-match semantics determine the preference and an
+		 * unmatched path is allowed by default. Wildcard groups never participate.
+		 *
+		 * @since 1.2.0
+		 *
+		 * @param string $contents Raw robots.txt bytes.
+		 * @param string $token    Exact usage-policy token.
+		 * @param string $path     Request path being evaluated.
+		 * @return array{present:bool,allowed:bool,agents:string[],rule:string} Preference details.
+		 */
+		public function evaluate_policy( $contents, $token, $path ) {
+			$groups = $this->matching_policy_groups( $this->parse( (string) $contents ), $token );
+			$winner = $this->winning_rule( $groups, $path );
+			$agents = array();
+			foreach ( $groups as $group ) {
+				$agents = array_merge( $agents, $group['agents'] );
+			}
+
+			return array(
+				'present' => ! empty( $groups ),
+				'allowed' => null === $winner || 'disallow' !== $winner['type'],
+				'agents'  => array_values( array_unique( $agents ) ),
+				'rule'    => null === $winner ? '' : ucfirst( $winner['type'] ) . ': ' . $winner['rule'],
+			);
+		}
+
 		/**
 		 * Evaluates robots groups and returns the longest applicable path rule.
 		 *
@@ -46,8 +110,31 @@ if ( ! class_exists( 'DZCR_Robots_Evaluator', false ) ) {
 				$matched = $this->matching_groups( $groups, array( '*' ), true );
 			}
 
-			$winner = null;
+			$winner = $this->winning_rule( $matched, $path );
+
+			$agents = array();
 			foreach ( $matched as $group ) {
+				$agents = array_merge( $agents, $group['agents'] );
+			}
+			return array(
+				'allowed' => null === $winner || 'disallow' !== $winner['type'],
+				'agents'  => array_values( array_unique( $agents ) ),
+				'rule'    => null === $winner ? '' : ucfirst( $winner['type'] ) . ': ' . $winner['rule'],
+			);
+		}
+
+		/**
+		 * Selects the most specific matching rule from already selected groups.
+		 *
+		 * @since 1.2.0
+		 *
+		 * @param array<int,array<string,mixed>> $groups Selected exact or wildcard groups.
+		 * @param string                         $path   Request path being evaluated.
+		 * @return array{type:string,rule:string,length:int}|null Winning rule.
+		 */
+		private function winning_rule( array $groups, $path ) {
+			$winner = null;
+			foreach ( $groups as $group ) {
 				foreach ( $group['rules'] as $rule ) {
 					$match_length = $this->rule_match_length( $path, $rule['path'] );
 					if ( false === $match_length ) {
@@ -62,16 +149,7 @@ if ( ! class_exists( 'DZCR_Robots_Evaluator', false ) ) {
 					}
 				}
 			}
-
-			$agents = array();
-			foreach ( $matched as $group ) {
-				$agents = array_merge( $agents, $group['agents'] );
-			}
-			return array(
-				'allowed' => null === $winner || 'disallow' !== $winner['type'],
-				'agents'  => array_values( array_unique( $agents ) ),
-				'rule'    => null === $winner ? '' : ucfirst( $winner['type'] ) . ': ' . $winner['rule'],
-			);
+			return $winner;
 		}
 
 		/**
@@ -80,7 +158,7 @@ if ( ! class_exists( 'DZCR_Robots_Evaluator', false ) ) {
 		 * @since 1.0.0
 		 *
 		 * @param string $contents Raw robots.txt bytes; malformed UTF-8 is tolerated.
-		 * @return array<int,array{agents:string[],rules:array<int,array{type:string,path:string}>}> Parsed groups.
+		 * @return array<int,array{agents:string[],exact_agents:string[],rules:array<int,array{type:string,path:string}>}> Parsed groups.
 		 */
 		public function parse( $contents ) {
 			$lines = preg_split( '/\r\n|\r|\n/', (string) $contents );
@@ -89,6 +167,7 @@ if ( ! class_exists( 'DZCR_Robots_Evaluator', false ) ) {
 			}
 			$groups = array();
 			$agents = array();
+			$exact_agents = array();
 			$rules  = array();
 			$has_rules = false;
 
@@ -100,11 +179,12 @@ if ( ! class_exists( 'DZCR_Robots_Evaluator', false ) ) {
 			 *
 			 * @since 1.0.0
 			 */
-			$flush = static function () use ( &$groups, &$agents, &$rules, &$has_rules ) {
+			$flush = static function () use ( &$groups, &$agents, &$exact_agents, &$rules, &$has_rules ) {
 				if ( ! empty( $agents ) ) {
-					$groups[] = array( 'agents' => $agents, 'rules' => $rules );
+					$groups[] = array( 'agents' => $agents, 'exact_agents' => $exact_agents, 'rules' => $rules );
 				}
 				$agents = array();
+				$exact_agents = array();
 				$rules = array();
 				$has_rules = false;
 			};
@@ -123,6 +203,7 @@ if ( ! class_exists( 'DZCR_Robots_Evaluator', false ) ) {
 					}
 					if ( '' !== $value ) {
 						$agents[] = $this->normalize_token( $value );
+						$exact_agents[] = strtolower( trim( (string) $value ) );
 					}
 				} elseif ( 'allow' === $field || 'disallow' === $field ) {
 					$has_rules = true;
@@ -152,6 +233,33 @@ if ( ! class_exists( 'DZCR_Robots_Evaluator', false ) ) {
 				foreach ( $group['agents'] as $agent ) {
 					$is_match = $wildcard_only ? '*' === $agent : in_array( $agent, $tokens, true ) && '*' !== $agent;
 					if ( $is_match ) {
+						$matches[] = $group;
+						break;
+					}
+				}
+			}
+			return $matches;
+		}
+
+		/**
+		 * Selects groups naming one policy token exactly, apart from ASCII case.
+		 *
+		 * Policy tokens do not inherit the crawler registry's compatibility
+		 * normalization, and wildcard groups are never considered.
+		 *
+		 * @since 1.2.0
+		 *
+		 * @param array<int,array<string,mixed>> $groups Parsed robots groups.
+		 * @param string                         $token  Exact policy token.
+		 * @return array<int,array<string,mixed>> Matching groups in source order.
+		 */
+		private function matching_policy_groups( array $groups, $token ) {
+			$token   = strtolower( trim( (string) $token ) );
+			$matches = array();
+			foreach ( $groups as $group ) {
+				$agents = isset( $group['exact_agents'] ) && is_array( $group['exact_agents'] ) ? $group['exact_agents'] : $group['agents'];
+				foreach ( $agents as $agent ) {
+					if ( '*' !== $agent && $token === strtolower( trim( (string) $agent ) ) ) {
 						$matches[] = $group;
 						break;
 					}

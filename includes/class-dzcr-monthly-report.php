@@ -13,11 +13,15 @@ class DZCR_Monthly_Report {
 	/**
 	 * Summarizes normalized dashboard inputs for the existing inclusive 28-day window.
 	 *
-	 * The dashboard provider supplies the configured crawler-group order and its
+	 * The dashboard provider supplies configured provider and purpose order plus its
 	 * already-bounded unique-URL count so the email can match the dashboard without
-	 * receiving or retaining URL-level data.
+	 * receiving or retaining URL-level or user-agent data. Purpose counts overlap
+	 * when a crawler has more than one documented use.
 	 *
-	 * @param array $input Core-provided aggregates, crawler states, groups, and URL count.
+	 * @since 1.1.0
+	 * @since 1.2.0 Added overlapping purpose totals.
+	 *
+	 * @param array $input Core-provided aggregates, crawler states, labels, and URL count.
 	 * @return array Bounded metrics without URLs or user agents.
 	 */
 	public static function calculate( array $input ) {
@@ -28,7 +32,7 @@ class DZCR_Monthly_Report {
 		$window    = array();
 		$fixed_mix = isset( $input['mix'] ) && is_array( $input['mix'] );
 		$result    = array(
-			'version'     => 2,
+			'version'     => 3,
 			'generated'   => time(),
 			'month'       => $today->format( 'Y-m' ),
 			'start'       => $start,
@@ -37,9 +41,18 @@ class DZCR_Monthly_Report {
 			'unique_urls' => isset( $input['unique_urls'] ) && is_numeric( $input['unique_urls'] ) ? max( 0, (int) $input['unique_urls'] ) : 0,
 			'responses'   => array( '2xx' => 0, '3xx' => 0, '4xx' => 0, 'unknown' => 0 ),
 			'mix'         => array(),
+			'purposes'    => array(),
 			'status'      => array( 'Active' => 0, 'Stale' => 0, 'Never seen' => 0 ),
 			'stale'       => array( '29–60 days' => 0, '61–90 days' => 0, '91–180 days' => 0, '181–365 days' => 0, 'Over 365 days' => 0 ),
 		);
+
+		foreach ( isset( $input['purpose_labels'] ) && is_array( $input['purpose_labels'] ) ? array_slice( $input['purpose_labels'], 0, 20, true ) : array() as $purpose_id => $purpose_label ) {
+			$purpose_id    = is_scalar( $purpose_id ) ? substr( (string) $purpose_id, 0, 100 ) : '';
+			$purpose_label = is_scalar( $purpose_label ) ? substr( (string) $purpose_label, 0, 200 ) : '';
+			if ( '' !== $purpose_id && '' !== $purpose_label && ! isset( $result['purposes'][ $purpose_id ] ) ) {
+				$result['purposes'][ $purpose_id ] = array( 'label' => $purpose_label, 'visits' => 0 );
+			}
+		}
 
 		foreach ( isset( $input['mix'] ) && is_array( $input['mix'] ) ? array_slice( $input['mix'], 0, 100 ) : array() as $group ) {
 			if ( is_scalar( $group ) ) {
@@ -62,6 +75,17 @@ class DZCR_Monthly_Report {
 			$group = isset( $row['group'] ) && is_scalar( $row['group'] ) ? substr( (string) $row['group'], 0, 200 ) : '';
 			if ( '' !== $group && ( ! $fixed_mix || isset( $result['mix'][ $group ] ) ) ) {
 				$result['mix'][ $group ] = ( $result['mix'][ $group ] ?? 0 ) + $count;
+			}
+			$counted_purposes = array();
+			foreach ( isset( $row['categories'] ) && is_array( $row['categories'] ) ? $row['categories'] : array() as $purpose_id ) {
+				$purpose_id = is_scalar( $purpose_id ) ? substr( (string) $purpose_id, 0, 100 ) : '';
+				if ( '' === $purpose_id || isset( $counted_purposes[ $purpose_id ] ) ) {
+					continue;
+				}
+				$counted_purposes[ $purpose_id ] = true;
+				if ( isset( $result['purposes'][ $purpose_id ] ) ) {
+					$result['purposes'][ $purpose_id ]['visits'] += $count;
+				}
 			}
 			foreach ( isset( $row['statuses'] ) && is_array( $row['statuses'] ) ? $row['statuses'] : array() as $code => $amount ) {
 				if ( ! is_numeric( $amount ) ) {
@@ -188,6 +212,9 @@ class DZCR_Monthly_Report {
 	/**
 	 * Renders the numbers-first monthly report with no external assets or scripts.
 	 *
+	 * @since 1.1.0
+	 * @since 1.2.0 Added the optional purpose summary for version-three reports.
+	 *
 	 * @param array  $report      Current dashboard summary.
 	 * @param string $unsubscribe Recipient-specific public link, empty for previews.
 	 * @return string Escaped HTML email body.
@@ -222,7 +249,25 @@ class DZCR_Monthly_Report {
 		$html .= '</tbody></table>';
 
 		$html .= '<h2 style="margin:28px 0 8px;font-size:21px">' . esc_html__( 'Crawler mix — last 28 days', 'crawler-record' ) . '</h2>';
-		$html .= self::count_table( isset( $report['mix'] ) && is_array( $report['mix'] ) ? $report['mix'] : array(), __( 'Crawler group', 'crawler-record' ), __( 'Visits', 'crawler-record' ), true );
+		$html .= self::count_table( isset( $report['mix'] ) && is_array( $report['mix'] ) ? $report['mix'] : array(), __( 'Provider', 'crawler-record' ), __( 'Visits', 'crawler-record' ), true );
+
+		if ( isset( $report['purposes'] ) && is_array( $report['purposes'] ) && ! empty( $report['purposes'] ) ) {
+			$purpose_rows = array();
+			foreach ( $report['purposes'] as $purpose ) {
+				if ( ! is_array( $purpose ) || ! isset( $purpose['label'] ) || ! is_scalar( $purpose['label'] ) ) {
+					continue;
+				}
+				$label = substr( (string) $purpose['label'], 0, 200 );
+				if ( '' !== $label ) {
+					$purpose_rows[ $label ] = isset( $purpose['visits'] ) && is_numeric( $purpose['visits'] ) ? max( 0, (int) $purpose['visits'] ) : 0;
+				}
+			}
+			if ( ! empty( $purpose_rows ) ) {
+				$html .= '<h2 style="margin:28px 0 8px;font-size:21px">' . esc_html__( 'Crawler visits by purpose — last 28 days', 'crawler-record' ) . '</h2>';
+				$html .= self::count_table( $purpose_rows, __( 'Purpose', 'crawler-record' ), __( 'Visits', 'crawler-record' ) );
+				$html .= '<p style="margin:-14px 0 24px;color:#646970;font-size:13px">' . esc_html__( 'A crawler with multiple purposes is counted in each applicable row, so these values do not form a single total.', 'crawler-record' ) . '</p>';
+			}
+		}
 
 		$html .= '<h2 style="margin:28px 0 4px;font-size:21px">' . esc_html__( 'Current crawler status', 'crawler-record' ) . '</h2>';
 		/* translators: %s: site-formatted report generation date. */

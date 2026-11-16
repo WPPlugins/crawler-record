@@ -30,12 +30,6 @@
         return;
     }
 
-    // Recency buttons and chart data share this state so every dashboard component
-    // presents the same selected crawler population.
-    /** @type {Array<Element>} Available recency filter controls. */
-    const colorChoices = Array.from(document.querySelectorAll('[data-dzcr-color-choice]'));
-    /** @type {string} Currently selected recency state, or an empty string for all. */
-    let selectedColor = '';
     /** @type {string} Namespace required when creating SVG elements through the DOM. */
     const svgNamespace = 'http://www.w3.org/2000/svg';
     // Status colors mirror the PHP badges while remaining distinguishable in the
@@ -98,46 +92,6 @@
         Object.keys(attributes || {}).forEach((key) => node.setAttribute(key, attributes[key]));
         return node;
     }
-
-    /**
-     * Selects retained visit records belonging to the active recency filter.
-     *
-     * @since 1.0.0
-     *
-     * @return {Array<Object>} Filtered retained visit records.
-     */
-    function filteredRecords() {
-        return config.records.filter((record) => {
-			if (!record || typeof record !== 'object') {
-				return false;
-			}
-			if (!selectedColor || config.mode !== 'main') {
-				return true;
-			}
-			const state = config.agentStates && typeof config.agentStates === 'object' ? config.agentStates[record.agent] : null;
-			return Boolean(state && state.status === selectedColor);
-		});
-    }
-
-	/**
-	 * Selects daily aggregate rows belonging to the active recency filter.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @return {Array<Object>} Filtered daily crawler aggregates.
-	 */
-	function filteredAggregates() {
-		return config.aggregates.filter((row) => {
-			if (!row || typeof row !== 'object') {
-				return false;
-			}
-			if (!selectedColor || config.mode !== 'main') {
-				return true;
-			}
-			const state = config.agentStates && typeof config.agentStates === 'object' ? config.agentStates[row.agent] : null;
-			return Boolean(state && state.status === selectedColor);
-		});
-	}
 
 	/**
 	 * Counts visits in one aggregate row for the active dashboard mode.
@@ -237,29 +191,6 @@
 		return counts;
 	}
 
-	/**
-	 * Groups the latest HTTP status from crawlers in one recency state.
-	 * Historical server-error responses do not contribute a chart segment.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param {string} recencyStatus Green, yellow, or red recency state.
-	 * @return {Object<string, number>} Broad response-family counts.
-	 */
-	function latestStatusCounts(recencyStatus) {
-		const counts = { '2xx': 0, '3xx': 0, '4xx': 0, unknown: 0 };
-		Object.values(config.agentStates && typeof config.agentStates === 'object' ? config.agentStates : {}).forEach((state) => {
-			if (!state || state.status !== recencyStatus) return;
-			const code = Math.trunc(Number(state.httpStatus) || 0);
-			if (code >= 200 && code < 300) counts['2xx']++;
-			else if (code >= 300 && code < 400) counts['3xx']++;
-			else if (code >= 400 && code < 500) counts['4xx']++;
-			else if (code >= 500 && code < 600) return;
-			else counts.unknown++;
-		});
-		return counts;
-	}
-
     /**
      * Resolves the localized label for a response-status bucket.
      *
@@ -313,9 +244,7 @@
 		const svg = svgNode('svg', {
 			viewBox: '0 0 140 140',
 			role: 'img',
-			'aria-label': config.mode === 'main' && selectedColor === 'green'
-				? config.text.recentDonutAria
-				: (config.mode === 'main' && selectedColor === 'yellow' ? config.text.staleDonutAria : config.text.donutAria)
+			'aria-label': config.text.donutAria
 		});
         wrap.className = 'dzcr-donut-wrap';
         svg.appendChild(svgNode('circle', {
@@ -367,7 +296,7 @@
             'text-anchor': 'middle',
             class: 'dzcr-donut-caption'
         });
-		caption.textContent = config.mode === 'main' && (selectedColor === 'green' || selectedColor === 'yellow') ? config.text.crawlers : config.text.responses;
+		caption.textContent = config.text.responses;
         svg.appendChild(caption);
 
         const legend = document.createElement('ul');
@@ -655,76 +584,101 @@
     }
 
 	/**
-	 * Updates headings and explanatory text to match the active recency selection.
+	 * Returns one validated localized description for an active crawler-table filter.
 	 *
-	 * @since 1.0.0
+	 * @since 1.2.0
+	 *
+	 * @param {string} dimension Stable filter dimension.
+	 * @param {string} value     Selected stable filter value.
+	 * @return {{label:string, description:string}|null} Localized description data.
+	 */
+	function agentFilterDescription(dimension, value) {
+		const descriptions = config.text.agentFilterDescriptions;
+		if (!value || !descriptions || typeof descriptions !== 'object') {
+			return null;
+		}
+		const group = descriptions[dimension];
+		const entry = group && typeof group === 'object' ? group[value] : null;
+		if (!entry || typeof entry !== 'object' || typeof entry.label !== 'string' || !entry.label || typeof entry.description !== 'string' || !entry.description) {
+			return null;
+		}
+		return entry;
+	}
+
+	/**
+	 * Renders one filter description while limiting emphasis to its selected value.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param {HTMLElement|null} element Description paragraph.
+	 * @param {{label:string, description:string}|null} entry Localized description data.
+	 * @return {void}
+	 */
+	function renderAgentFilterDescription(element, entry) {
+		if (!element) {
+			return;
+		}
+		empty(element);
+		if (!entry) {
+			element.hidden = true;
+			return;
+		}
+		const label = document.createElement('strong');
+		label.textContent = entry.label;
+		element.append(label, document.createTextNode(entry.description));
+		element.hidden = false;
+	}
+
+	/**
+	 * Applies the main table's filters and explains each active selection.
+	 *
+	 * Both selections must match. Robots-only rows intentionally lack a recency value,
+	 * so they remain visible for All but never appear in a specific visit-status view.
+	 *
+	 * @since 1.2.0
 	 *
 	 * @return {void}
 	 */
-	function updateHeadings() {
-		const activityTitle = document.getElementById('dzcr-activity-title');
-		const timelineTitle = document.getElementById('dzcr-timeline-title');
-		const responseTitle = document.getElementById('dzcr-response-title');
-		const scope = document.getElementById('dzcr-status-scope');
-		if (activityTitle) {
-			activityTitle.textContent = selectedColor === 'green'
-				? config.text.recentActivityTitle
-				: (selectedColor === 'yellow' ? config.text.staleActivityTitle : (selectedColor === 'red' ? config.text.neverActivityTitle : config.text.activityTitle));
+	function updateAgentTable() {
+		const toolbar = document.getElementById('dzcr-agent-filters');
+		const table = document.querySelector('.dzcr-agents-table');
+		const recencyFilter = document.getElementById('dzcr-recency-filter');
+		const purposeFilter = document.getElementById('dzcr-purpose-filter');
+		const clearFilters = document.getElementById('dzcr-clear-agent-filters');
+		if (!toolbar || !table || !recencyFilter || !purposeFilter || !clearFilters) {
+			return;
 		}
-        if (timelineTitle) {
-			timelineTitle.textContent = selectedColor === 'yellow' ? config.text.stalenessTitle : (selectedColor === 'red' ? config.text.neverTitle : config.text.timelineTitle);
-		}
-		if (scope) {
-			const scopeKey = selectedColor === 'green' ? 'scopeGreen' : (selectedColor === 'yellow' ? 'scopeYellow' : (selectedColor === 'red' ? 'scopeRed' : 'scopeAll'));
-			scope.textContent = config.text[scopeKey] || '';
-		}
-		if (responseTitle) {
-			responseTitle.textContent = selectedColor === 'green'
-				? config.text.recentResponseTitle
-				: (selectedColor === 'yellow' ? config.text.staleResponseTitle : config.text.responseTitle);
-		}
-    }
-
-    /**
-     * Applies recency visibility to crawler rows, provider headings, and controls.
-     *
-     * The live-region message announces the selected group and visible row count after
-     * each client-side filter change.
-     *
-     * @since 1.0.0
-     *
-     * @return {void}
-     */
-    function updateAgentTable() {
-        const table = document.querySelector('.dzcr-agents-table');
-        if (!table) {
-            return;
-        }
+		toolbar.hidden = false;
+		const selectedRecency = recencyFilter.value || '';
+		const selectedPurpose = purposeFilter.value || '';
+		renderAgentFilterDescription(
+			document.getElementById('dzcr-recency-filter-description'),
+			agentFilterDescription('recency', selectedRecency)
+		);
+		renderAgentFilterDescription(
+			document.getElementById('dzcr-purpose-filter-description'),
+			agentFilterDescription('purpose', selectedPurpose)
+		);
 		let visibleRows = 0;
 		const agentRows = Array.from(table.querySelectorAll('tbody tr[data-dzcr-family]:not(.dzcr-agent-group)'));
 		agentRows.forEach((row) => {
-			const colorMismatch = Boolean(selectedColor && row.dataset.dzcrRecency !== selectedColor);
-			row.hidden = colorMismatch;
+			const purposes = (row.dataset.dzcrCategories || '').split(/\s+/).filter(Boolean);
+			const matchesRecency = !selectedRecency || row.dataset.dzcrRecency === selectedRecency;
+			const matchesPurpose = !selectedPurpose || purposes.includes(selectedPurpose);
+			row.hidden = !(matchesRecency && matchesPurpose);
 			visibleRows += row.hidden ? 0 : 1;
 		});
 		table.querySelectorAll('tbody tr.dzcr-agent-group[data-dzcr-family]').forEach((heading) => {
 			heading.hidden = !agentRows.some((row) => row.dataset.dzcrFamily === heading.dataset.dzcrFamily && !row.hidden);
 		});
-		colorChoices.forEach((choice) => {
-			const isActive = choice.dataset.dzcrColorChoice === selectedColor;
-			choice.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-			choice.classList.toggle('is-active', isActive);
-			if (choice.classList.contains('dzcr-show-all')) {
-				choice.hidden = !selectedColor;
-			}
-		});
-		const announcement = document.getElementById('dzcr-filter-status');
-		if (announcement && config.text.filterStatus) {
-			const activeChoice = colorChoices.find((choice) => choice.dataset.dzcrColorChoice === selectedColor);
-			const activeLabel = (activeChoice ? activeChoice.dataset.dzcrFilterLabel : '') || config.text.allAgents;
-			announcement.textContent = config.text.filterStatus.replace('%1$s', activeLabel).replace('%2$d', visibleRows);
+		clearFilters.hidden = !selectedRecency && !selectedPurpose;
+		const announcement = document.getElementById('dzcr-table-filter-status');
+		if (announcement) {
+			const totalRows = agentRows.length;
+			const message = config.text.tableFilterStatus || 'Showing %1$d of %2$d crawlers.';
+			announcement.textContent = message.replace('%1$d', visibleRows).replace('%2$d', totalRows);
 		}
-    }
+	}
 
 	/**
 	 * Renders age buckets for crawlers whose latest visit is older than 28 days.
@@ -775,48 +729,56 @@
 		return Object.entries(counts);
 	}
 
+	/**
+	 * Totals rolling activity for every purpose assigned to each crawler.
+	 *
+	 * One aggregate contributes to each applicable purpose. The adjacent chart note
+	 * explains that these overlapping values are not portions of one total.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param {Array<Object>} aggregates Daily activity rows for the dashboard mode.
+	 * @return {Array<Array<string|number>>} Purpose label and visit-count pairs.
+	 */
+	function purposesForAggregates(aggregates) {
+		const labels = config.purposeLabels && typeof config.purposeLabels === 'object' ? config.purposeLabels : {};
+		const counts = Object.fromEntries(Object.keys(labels).map((purpose) => [purpose, 0]));
+		aggregates.forEach((row) => {
+			if (!row || !Array.isArray(row.categories)) {
+				return;
+			}
+			const total = aggregateTotal(row);
+			row.categories.forEach((purpose) => {
+				if (Object.prototype.hasOwnProperty.call(counts, purpose)) {
+					counts[purpose] += total;
+				}
+			});
+		});
+		return Object.keys(labels).map((purpose) => [labels[purpose], counts[purpose] || 0]);
+	}
+
     /**
-     * Re-renders all dashboard components from validated configuration data.
-     *
-     * This is the single synchronization point for cards, charts, tables, headings,
-     * and empty states after the shared recency selection changes.
+	 * Renders all dashboard components from fixed rolling-window data.
+	 *
+	 * Table filters are intentionally separate and never alter cards, charts, headings,
+	 * URL summaries, or report totals.
      *
      * @since 1.0.0
      *
      * @return {void}
      */
     function render() {
-		const records = filteredRecords();
-		const aggregates = filteredAggregates();
-		const hideVisitData = config.mode === 'main' && selectedColor === 'red';
-		const showStaleSummary = config.mode === 'main' && selectedColor === 'yellow';
-		const cards = root.querySelector('.dzcr-cards');
+		const records = config.records.filter((record) => record && typeof record === 'object');
+		const aggregates = config.aggregates.filter((row) => row && typeof row === 'object');
 		const dashboardGrid = root.querySelector('.dzcr-dashboard-grid');
-		const urlPanel = root.querySelector('.dzcr-dashboard-single');
-		const crawlerPanel = document.getElementById('dzcr-crawler-panel');
-		const timelinePanel = document.getElementById('dzcr-timeline-panel');
-		const responsePanel = document.getElementById('dzcr-response-panel');
-		const stalenessPanel = document.getElementById('dzcr-staleness-panel');
-		if (cards) cards.hidden = hideVisitData || showStaleSummary;
 		if (dashboardGrid) {
-			dashboardGrid.hidden = hideVisitData;
-			dashboardGrid.classList.toggle('dzcr-dashboard-grid-all', config.mode === 'main' && !selectedColor);
+			dashboardGrid.classList.toggle('dzcr-dashboard-grid-all', config.mode === 'main');
 			dashboardGrid.classList.toggle('dzcr-dashboard-grid-report', ['successes', 'redirects', 'statuses'].includes(config.mode));
-			dashboardGrid.classList.toggle('dzcr-dashboard-grid-recent', selectedColor === 'green');
-			dashboardGrid.classList.toggle('dzcr-dashboard-grid-stale', showStaleSummary);
 		}
-		if (urlPanel) urlPanel.hidden = hideVisitData || showStaleSummary;
-		if (crawlerPanel) crawlerPanel.hidden = showStaleSummary;
-		if (timelinePanel) timelinePanel.hidden = showStaleSummary;
-		if (responsePanel) responsePanel.hidden = selectedColor === 'red';
-		if (stalenessPanel) stalenessPanel.hidden = selectedColor === 'green';
 		const exactStatuses = config.mode === 'successes' || config.mode === 'redirects' || config.mode === 'statuses';
-		// The unfiltered main view shares its PHP summary with monthly emails.
-		const summary = config.mode === 'main' && !selectedColor && config.summary && typeof config.summary === 'object' ? config.summary : null;
+		// The fixed main view shares its PHP summary with monthly emails.
+		const summary = config.mode === 'main' && config.summary && typeof config.summary === 'object' ? config.summary : null;
 		const aggregateStatuses = summary ? summary.responses : statusCounts(aggregates, exactStatuses);
-		const statuses = config.mode === 'main' && (selectedColor === 'green' || selectedColor === 'yellow')
-			? latestStatusCounts(selectedColor)
-			: aggregateStatuses;
 		if (!exactStatuses) {
 			const urls = new Set(records.map((record) => JSON.stringify([record.url, Boolean(record.query_omitted)])));
 			const cards = {
@@ -834,35 +796,31 @@
 			});
 		}
 
-        renderDonut(document.getElementById('dzcr-status-chart'), statuses);
+	        renderDonut(document.getElementById('dzcr-status-chart'), aggregateStatuses);
 		renderTimeline(document.getElementById('dzcr-timeline-chart'), aggregates);
 		renderStaleness(document.getElementById('dzcr-staleness-chart'));
-		const crawlerChart = document.getElementById('dzcr-crawler-chart');
-		if (crawlerChart && selectedColor === 'red') {
-			emptyMessage(crawlerChart);
-		} else {
-			renderBars(crawlerChart, mixForAggregates(aggregates));
-		}
-        renderTopUrls(document.getElementById('dzcr-top-urls'), records);
-        updateAgentTable();
-        updateHeadings();
-    }
+		renderBars(document.getElementById('dzcr-crawler-chart'), mixForAggregates(aggregates));
+		renderBars(document.getElementById('dzcr-purpose-chart'), purposesForAggregates(aggregates));
+	        renderTopUrls(document.getElementById('dzcr-top-urls'), records);
+	        updateAgentTable();
+	    }
 
-	// One control updates all derived views; no request or persistent mutation occurs.
-	colorChoices.forEach((choice) => {
-		/**
-		 * Toggles one recency filter and refreshes all derived views.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @return {void}
-		 */
-		choice.addEventListener('click', () => {
-			const choiceColor = choice.dataset.dzcrColorChoice || '';
-			selectedColor = choiceColor && choiceColor === selectedColor ? '' : choiceColor;
-			render();
-		});
+	const recencyFilter = document.getElementById('dzcr-recency-filter');
+	const purposeFilter = document.getElementById('dzcr-purpose-filter');
+	const clearFilters = document.getElementById('dzcr-clear-agent-filters');
+	[recencyFilter, purposeFilter].forEach((filter) => {
+		if (filter) {
+			filter.addEventListener('change', updateAgentTable);
+		}
 	});
+	if (clearFilters && recencyFilter && purposeFilter) {
+		clearFilters.addEventListener('click', () => {
+			recencyFilter.value = '';
+			purposeFilter.value = '';
+			updateAgentTable();
+			recencyFilter.focus();
+		});
+	}
 
     /**
      * Re-renders browser-cached status state after history navigation.

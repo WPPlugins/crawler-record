@@ -30,7 +30,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
 		 */
 		public static function groups() {
 			return [
-        'Google' => [
+		'Google' => [
             'doc'   => 'https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers#googlebot',
             'items' => [
 
@@ -38,6 +38,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
                 // together with Google's explicit crawler identity.
 				'googlebot_smartphone' => [
 					'label'   => 'Googlebot Smartphone',
+					'categories' => [ __( 'Traditional search', 'crawler-record' ) ],
 					'description' => __( 'Google uses this smartphone crawler to discover and render pages for Google Search and related search features. It represents the mobile device view used by Google’s mobile-first indexing systems.', 'crawler-record' ),
 					'robots_tokens' => [ 'Googlebot' ],
                     'pattern' => '#^(?=.*\bAndroid\b)(?=.*\bMobile\b)(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\bcompatible;\s*Googlebot/\d+(?:\.\d+)*;)(?!.*\bGoogle-Agent\b)[\s\S]*$#i',
@@ -46,30 +47,25 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
                 // The desktop definition requires Chromium markers and excludes mobile shapes.
 				'googlebot_desktop' => [
 					'label'   => 'Googlebot Desktop',
+					'categories' => [ __( 'Traditional search', 'crawler-record' ) ],
 					'description' => __( 'Google uses this desktop crawler to discover and render pages for Google Search and related search features. It requests the site as a desktop browser, distinguishing it from the smartphone variant.', 'crawler-record' ),
 					'robots_tokens' => [ 'Googlebot' ],
                     'pattern' => '#^(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\bcompatible;\s*Googlebot/\d+(?:\.\d+)*;)(?!.*\bAndroid\b)(?!.*\bMobile\b)(?!.*\bGoogle-Agent\b)[\s\S]*$#i',
                 ],
 
-				// This rare form accepts only the short Googlebot identity without a browser wrapper.
-				'googlebot_legacy' => [
+				// Google documents these two non-Chromium strings together as rare Googlebot forms.
+				'googlebot_rare' => [
 					'label'   => 'Googlebot Rare',
-					'description' => __( 'This is a rarely used short user-agent form of Googlebot. It serves the same Google Search crawling and indexing purpose as other Googlebot variants, but does not include a browser-style wrapper.', 'crawler-record' ),
+					'categories' => [ __( 'Traditional search', 'crawler-record' ) ],
+					'description' => __( 'Google documents two rarely used Googlebot user-agent forms: a short identity and a Mozilla-compatible form. Both serve the same Google Search crawling and indexing purpose without the current Chromium browser wrapper.', 'crawler-record' ),
 					'robots_tokens' => [ 'Googlebot' ],
-                    'pattern' => '#^Googlebot/\d+(?:\.\d+)*\s*\(\+https?://www\.google\.com/bot\.html\)\s*$#i',
-                ],
-
-				// This legacy form accepts only the Mozilla-compatible wrapper without Chromium.
-				'googlebot_legacy_mozilla' => [
-					'label'   => 'Googlebot Rare (Mozilla)',
-					'description' => __( 'This is a rarely used Mozilla-compatible form of Googlebot. It serves the same Google Search crawling and indexing purpose as other Googlebot variants, but uses an older browser-style identity.', 'crawler-record' ),
-					'robots_tokens' => [ 'Googlebot' ],
-                    'pattern' => '#^Mozilla/\d+(?:\.\d+)*\s*\(compatible;\s*Googlebot/\d+(?:\.\d+)*;\s*\+https?://www\.google\.com/bot\.html\)\s*$#i',
-                ],
+					'pattern' => '#^(?:Googlebot/\d+(?:\.\d+)*\s*\(\+https?://www\.google\.com/bot\.html\)|Mozilla/\d+(?:\.\d+)*\s*\(compatible;\s*Googlebot/\d+(?:\.\d+)*;\s*\+https?://www\.google\.com/bot\.html\))\s*$#i',
+				],
 
                 // The mobile Google-Agent form requires its documented identity and browser shape.
 				'google_agent_mobile' => [
 					'label'   => 'Google-Agent Mobile',
+					'categories' => [ __( 'User-triggered', 'crawler-record' ) ],
 					'description' => __( 'Google-hosted agents use this mobile user-agent to navigate the web and perform actions requested by a user. It is user-triggered rather than an automatic Google Search indexing crawler.', 'crawler-record' ),
 					'doc'     => 'https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers#google-agent',
 					'robots_tokens' => [ 'Google-Agent' ],
@@ -80,6 +76,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
                 // The desktop Google-Agent form requires its documented identity and excludes mobile markers.
 				'google_agent_desktop' => [
 					'label'   => 'Google-Agent Desktop',
+					'categories' => [ __( 'User-triggered', 'crawler-record' ) ],
 					'description' => __( 'Google-hosted agents use this desktop user-agent to navigate the web and perform actions requested by a user. It is user-triggered rather than an automatic Google Search indexing crawler.', 'crawler-record' ),
 					'doc'     => 'https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers#google-agent',
 					'robots_tokens' => [ 'Google-Agent' ],
@@ -90,6 +87,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
                 // Google-Extended is a robots.txt control token, not an HTTP user agent.
 				'google_extended' => [
 					'label'   => 'Google-Extended (AI)',
+					'categories' => [ __( 'AI search', 'crawler-record' ), __( 'Training & datasets', 'crawler-record' ) ],
 					'description' => __( 'Google-Extended is a robots.txt control token, not a page-fetching crawler. Publishers use it to manage whether Google-crawled content may support Gemini model training and grounding without affecting Google Search inclusion.', 'crawler-record' ),
 					'doc'     => 'https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers#google-extended',
 					'robots_tokens' => [ 'Google-Extended' ],
@@ -99,33 +97,27 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
             ],
         ],
 
-        'Bing' => [
+		'Bing' => [
             'doc'   => 'https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0',
             'items' => [
-                // Bing's mobile definition requires its documented Android Chromium form.
-				'bingbot_mobile' => [
-					'label'   => 'Bingbot Mobile',
-					'description' => __( 'Microsoft uses this mobile crawler to discover and render pages for Bing search services. It identifies as a mobile browser so site owners can distinguish mobile rendering from Bingbot’s desktop requests.', 'crawler-record' ),
+				// Microsoft documents several browser-shaped strings for one Bingbot identity.
+				'bingbot' => [
+					'label'   => 'Bingbot',
+					'categories' => [ __( 'Traditional search', 'crawler-record' ), __( 'AI search', 'crawler-record' ), __( 'Training & datasets', 'crawler-record' ) ],
+					'description' => __( 'Microsoft uses Bingbot to collect content for traditional search, AI grounding, and potential generative-AI training. Bing documents browser-shaped and shorter forms for this identity; it also lists the same strings for BingPreview, so user-agent matching alone cannot distinguish those requests.', 'crawler-record' ),
 					'robots_tokens' => [ 'bingbot' ],
-                    'pattern' => '#^(?=.*\bbingbot/\d+(?:\.\d+)*\b)(?=.*\bAndroid\b)(?=.*\bMobile\b)(?=.*\bAppleWebKit/\d)(?=.*\bChrome/\d)(?=.*\bSafari/\d)(?=.*\+https?://www\.bing\.com/bingbot\.htm)[\s\S]*$#i',
-                ],
-
-                // Bing's desktop definition accepts documented browser forms but excludes mobile markers.
-				'bingbot_desktop' => [
-					'label'   => 'Bingbot Desktop',
-					'description' => __( 'Microsoft uses this desktop crawler to discover and render pages for Bing search services. It requests the desktop version of a site and is distinct from Bingbot’s mobile browser identity.', 'crawler-record' ),
-					'robots_tokens' => [ 'bingbot' ],
-                    'pattern' => '#^(?=.*\bbingbot/\d+(?:\.\d+)*\b)(?=.*\+https?://www\.bing\.com/bingbot\.htm)(?!.*\b(?:Mobile|Android)\b)[\s\S]*$#i',
+					'pattern' => '#^(?=.*(?<![A-Za-z0-9_-])bingbot/\d+(?:\.\d+)*(?![A-Za-z0-9_.-]))(?=.*\+https?://www\.bing\.com/bingbot\.htm(?:[\s)]|$))[\s\S]*$#i',
                 ],
 
             ],
         ],
 
-        'ChatGPT (OpenAI)' => [
-            'doc'   => 'https://platform.openai.com/docs/bots/',
+		'ChatGPT (OpenAI)' => [
+			'doc'   => 'https://developers.openai.com/api/docs/bots',
             'items' => [
 				'openai_oai_searchbot' => [
 					'label'   => 'OAI-SearchBot',
+					'categories' => [ __( 'AI search', 'crawler-record' ) ],
 					'description' => __( 'OpenAI uses OAI-SearchBot to discover and surface websites in ChatGPT search results. Its search role is separate from GPTBot’s potential model-training use and from user-triggered ChatGPT-User requests.', 'crawler-record' ),
 					'doc'     => 'https://developers.openai.com/api/docs/bots#oai-searchbot',
 					'robots_tokens' => [ 'OAI-SearchBot' ],
@@ -133,6 +125,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
                 ],
 				'openai_chatgpt_user' => [
 					'label'   => 'ChatGPT-User',
+					'categories' => [ __( 'User-triggered', 'crawler-record' ) ],
 					'description' => __( 'OpenAI uses ChatGPT-User when a person’s action in ChatGPT or a custom GPT causes a page to be fetched. It is not an automatic web crawler and does not control inclusion in ChatGPT search.', 'crawler-record' ),
 					'doc'     => 'https://developers.openai.com/api/docs/bots#chatgpt-user',
 					'robots_tokens' => [ 'ChatGPT-User' ],
@@ -141,6 +134,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
                 ],
 				'openai_gptbot' => [
 					'label'   => 'GPTBot',
+					'categories' => [ __( 'Training & datasets', 'crawler-record' ) ],
 					'description' => __( 'OpenAI uses GPTBot to crawl content that may help make its generative AI foundation models more useful and safe. This training-oriented role is separate from ChatGPT search indexing and user-requested fetches.', 'crawler-record' ),
 					'doc'     => 'https://developers.openai.com/api/docs/bots#gptbot',
 					'robots_tokens' => [ 'GPTBot' ],
@@ -149,17 +143,19 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
             ],
         ],
 
-        'Claude (Anthropic)' => [
-            'doc'   => 'https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler',
+		'Claude (Anthropic)' => [
+			'doc'   => 'https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler',
             'items' => [
 				'claude_bot' => [
 					'label'   => 'ClaudeBot',
+					'categories' => [ __( 'Training & datasets', 'crawler-record' ) ],
 					'description' => __( 'Anthropic uses ClaudeBot to collect web content that may contribute to improving the utility and safety of its generative AI models. It is distinct from Claude search indexing and user-requested page retrieval.', 'crawler-record' ),
 					'robots_tokens' => [ 'ClaudeBot' ],
                     'pattern' => '#(?<![A-Za-z0-9_-])ClaudeBot(?:/\d+(?:\.\d+)*)?(?![A-Za-z0-9_.-])#i',
                 ],
 				'claude_user' => [
 					'label'   => 'Claude-User',
+					'categories' => [ __( 'User-triggered', 'crawler-record' ) ],
 					'description' => __( 'Anthropic uses Claude-User when an individual’s request causes Claude to access a website. It supports user-directed answers rather than model training or automatic search indexing.', 'crawler-record' ),
 					'robots_tokens' => [ 'Claude-User' ],
 					'type'    => 'user-triggered',
@@ -167,6 +163,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
                 ],
 				'claude_searchbot' => [
 					'label'   => 'Claude-SearchBot',
+					'categories' => [ __( 'AI search', 'crawler-record' ) ],
 					'description' => __( 'Anthropic uses Claude-SearchBot to index and analyze web content so Claude’s search responses can be more relevant and accurate. It is separate from training-oriented ClaudeBot and user-triggered Claude-User.', 'crawler-record' ),
 					'robots_tokens' => [ 'Claude-SearchBot' ],
                     'pattern' => '#(?<![A-Za-z0-9_-])Claude-SearchBot(?:/\d+(?:\.\d+)*)?(?![A-Za-z0-9_.-])#i',
@@ -174,17 +171,19 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
             ],
         ],
 
-        'Perplexity' => [
-            'doc'   => 'https://docs.perplexity.ai/guides/bots',
+		'Perplexity' => [
+			'doc'   => 'https://docs.perplexity.ai/docs/resources/perplexity-crawlers',
             'items' => [
 				'perplexity_bot' => [
 					'label'   => 'PerplexityBot',
+					'categories' => [ __( 'AI search', 'crawler-record' ) ],
 					'description' => __( 'Perplexity uses PerplexityBot to discover websites that can be surfaced and linked in its search results. It is not used to collect content for training AI foundation models.', 'crawler-record' ),
 					'robots_tokens' => [ 'PerplexityBot' ],
                     'pattern' => '#^(?=.*(?:^|[;\s])PerplexityBot/\d+(?:\.\d+)*(?:;|\s|$))(?=.*\+https://perplexity\.ai/perplexitybot(?:\s|\)|$))[\s\S]*$#i',
                 ],
 				'perplexity_user' => [
 					'label'   => 'Perplexity-User',
+					'categories' => [ __( 'User-triggered', 'crawler-record' ) ],
 					'description' => __( 'Perplexity uses this agent when a user’s question prompts a live page fetch for an accurate, linked answer. It is not an automatic search crawler or an AI model-training crawler.', 'crawler-record' ),
 					'robots_tokens' => [ 'Perplexity-User' ],
 					'type'    => 'user-triggered',
@@ -198,19 +197,22 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
             'items' => [
 				'meta_externalagent' => [
 					'label'   => 'Meta-ExternalAgent',
-					'description' => __( 'Meta uses this crawler to collect public web content for purposes that include improving and training its AI models and related products. It is distinct from search indexing and user-triggered fetching.', 'crawler-record' ),
+					'categories' => [ __( 'Training & datasets', 'crawler-record' ), __( 'Product improvement', 'crawler-record' ) ],
+					'description' => __( 'Meta uses this crawler to collect public web content for purposes that include training foundation AI models and improving products by indexing content directly. It is distinct from user-triggered fetching.', 'crawler-record' ),
 					'robots_tokens' => [ 'meta-externalagent' ],
                     'pattern' => '#(?<![A-Za-z0-9_-])meta-externalagent/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
                 ],
 				'meta_externalfetcher' => [
 					'label'   => 'Meta-ExternalFetcher',
-					'description' => __( 'Meta uses this agent to fetch an individual page when a person requests or interacts with its content through a Meta product. It is user-triggered rather than a continuous indexing or model-training crawler.', 'crawler-record' ),
+					'categories' => [ __( 'User-triggered', 'crawler-record' ), __( 'Product improvement', 'crawler-record' ) ],
+					'description' => __( 'Meta uses this agent to fetch an individual page at a user’s request and to support functions such as evaluating and improving agentic AI navigation. It is user-triggered rather than a continuous indexing or model-training crawler.', 'crawler-record' ),
 					'robots_tokens' => [ 'meta-externalfetcher' ],
 					'type'    => 'user-triggered',
                     'pattern' => '#(?<![A-Za-z0-9_-])meta-externalfetcher/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
                 ],
 				'meta_webindexer' => [
 					'label'   => 'Meta-WebIndexer',
+					'categories' => [ __( 'AI search', 'crawler-record' ) ],
 					'description' => __( 'Meta uses this crawler to index public web content for search and discovery experiences in Meta products. Its search-indexing role is separate from AI training by Meta-ExternalAgent and user-requested fetching.', 'crawler-record' ),
 					'robots_tokens' => [ 'Meta-WebIndexer' ],
                     'pattern' => '#(?<![A-Za-z0-9_-])meta-webindexer/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
@@ -223,6 +225,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
             'items' => [
 				'applebot' => [
 					'label'   => 'Applebot',
+					'categories' => [ __( 'Traditional search', 'crawler-record' ), __( 'AI search', 'crawler-record' ), __( 'Training & datasets', 'crawler-record' ) ],
 					'description' => __( 'Apple uses Applebot to crawl and index the web for search experiences across Spotlight, Siri, Safari, and other Apple features. Crawled data may also support current information and Apple model development.', 'crawler-record' ),
 					'robots_tokens' => [ 'Applebot' ],
 					'fallback' => [ 'Googlebot' ],
@@ -232,6 +235,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
                 // Applebot-Extended is a robots.txt control token and does not request pages.
 				'applebot_extended' => [
 					'label'   => 'Applebot-Extended (AI)',
+					'categories' => [ __( 'Training & datasets', 'crawler-record' ) ],
 					'description' => __( 'Applebot-Extended is a robots.txt control token, not a page-fetching crawler. It lets publishers control whether Applebot-collected content may train Apple’s generative foundation models without removing that content from Apple search results.', 'crawler-record' ),
 					'doc'     => 'https://support.apple.com/en-us/119829#applebot-extended',
 					'robots_tokens' => [ 'Applebot-Extended' ],
@@ -246,18 +250,21 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
 			'items' => [
 				'amazon_amazonbot' => [
 					'label'          => 'Amazonbot',
+					'categories'     => [ __( 'Training & datasets', 'crawler-record' ), __( 'Product improvement', 'crawler-record' ) ],
 					'description'    => __( 'Amazon uses Amazonbot to improve its products and services, provide customers with more accurate information, and potentially train Amazon AI models. Its broad improvement role differs from Amazon’s search-only and user-triggered agents.', 'crawler-record' ),
 					'robots_tokens' => [ 'Amazonbot' ],
 					'pattern'        => '#(?<![A-Za-z0-9_-])Amazonbot/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
 				],
 				'amazon_searchbot' => [
 					'label'          => 'Amzn-SearchBot',
+					'categories'     => [ __( 'Traditional search', 'crawler-record' ) ],
 					'description'    => __( 'Amazon uses Amzn-SearchBot to improve search experiences in products and services such as Alexa and make web content eligible to appear there. Amazon says it is not used for generative AI model training.', 'crawler-record' ),
 					'robots_tokens' => [ 'Amzn-SearchBot' ],
 					'pattern'        => '#(?<![A-Za-z0-9_-])Amzn-SearchBot/\d+(?:\.\d+)*(?![A-Za-z0-9_.-])#i',
 				],
 				'amazon_user' => [
 					'label'          => 'Amzn-User',
+					'categories'     => [ __( 'User-triggered', 'crawler-record' ) ],
 					'description'    => __( 'Amazon uses Amzn-User to fetch current web information for user-initiated actions, such as answering an Alexa question. It does not perform automatic crawling for generative AI model training.', 'crawler-record' ),
 					'robots_tokens' => [ 'Amzn-User' ],
 					'type'           => 'user-triggered',
@@ -271,6 +278,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
             'items' => [
 				'duckduckgo_search' => [
 					'label'   => 'DuckDuckGo Search',
+					'categories' => [ __( 'Traditional search', 'crawler-record' ) ],
 					'description' => __( 'DuckDuckGo uses DuckDuckBot to build and maintain its own indexes in support of private search results. It is the general search crawler, distinct from the crawler dedicated to AI-assisted answers.', 'crawler-record' ),
 					'doc'     => 'https://duckduckgo.com/duckduckgo-help-pages/results/duckduckbot',
 					'robots_tokens' => [ 'DuckDuckBot' ],
@@ -278,6 +286,7 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
                 ],
 				'duckduckgo_ai' => [
 					'label'   => 'DuckAssistBot',
+					'categories' => [ __( 'AI search', 'crawler-record' ) ],
 					'description' => __( 'DuckDuckGo uses DuckAssistBot to gather source material for AI-assisted answers in Search Assist. This specialized role differs from DuckDuckBot’s broader work supporting DuckDuckGo’s search indexes.', 'crawler-record' ),
 					'doc'     => 'https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot',
 					'robots_tokens' => [ 'DuckAssistBot' ],
@@ -291,9 +300,10 @@ if ( ! class_exists( 'DZCR_Agent_Definitions', false ) ) {
             'items' => [
 				'commoncrawl_ccbot' => [
 					'label'   => 'CCBot',
+					'categories' => [ __( 'Training & datasets', 'crawler-record' ) ],
 					'description' => __( 'Common Crawl uses CCBot to collect web pages for its open repository of crawl data. That public dataset is intended for broad access and analysis by researchers, organizations, and other users.', 'crawler-record' ),
 					'robots_tokens' => [ 'CCBot' ],
-                    'pattern' => '#^CCBot/\d+(?:\.\d+)*\s+\(https?://commoncrawl\.org/faq/?\)\s*$#i',
+					'pattern' => '#^CCBot/\d+(?:\.\d+)*\s+\((?:https?://commoncrawl\.org/faq/?|\+https?://commoncrawl\.org/bot\.html)\)\s*$#i',
                 ],
             ],
         ],

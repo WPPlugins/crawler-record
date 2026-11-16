@@ -70,6 +70,7 @@ function dzcr_uninstall_site_data() {
 	// option namespace, so they must be removed explicitly before site data is deleted.
 	wp_clear_scheduled_hook( 'dzcr_monthly_email_send' );
 	wp_clear_scheduled_hook( 'dzcr_monthly_email_retry' );
+	wp_clear_scheduled_hook( 'dzcr_data_migration_batch' );
 
 	// These prefixes are reserved exclusively for Crawler Record. Namespace cleanup
 	// covers consolidated state, legacy records, settings, migration markers, and both

@@ -127,7 +127,8 @@ if ( ! class_exists( 'DZCR_Agent_Registry', false ) ) {
 					}
 					$metadata = isset( $this->default_metadata[ $key ] ) ? $this->default_metadata[ $key ] : array();
 					$definition += $metadata;
-					$definition['label']          = ! empty( $definition['label'] ) && is_string( $definition['label'] ) ? $definition['label'] : $key;
+					$definition['label']         = ! empty( $definition['label'] ) && is_string( $definition['label'] ) ? $definition['label'] : $key;
+					$definition['categories']    = $this->string_list( isset( $definition['categories'] ) ? $definition['categories'] : array() );
 					$definition['robots_tokens'] = $this->string_list( isset( $definition['robots_tokens'] ) ? $definition['robots_tokens'] : array() );
 					$definition['type']           = isset( $definition['type'] ) && in_array( $definition['type'], array( 'crawler', 'user-triggered', 'robots-only' ), true ) ? $definition['type'] : 'crawler';
 					$definition['fallback']       = $this->string_list( isset( $definition['fallback'] ) ? $definition['fallback'] : array() );

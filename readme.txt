@@ -4,7 +4,7 @@ Tags: googlebot, gptbot, seo, robots, crawling
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Crawler Record tells you the last time each of the most common search/LLM chatbots visited (Google, ChatGPT, etc) and the pages at which they looked. 
@@ -28,13 +28,14 @@ Site users with `manage_options` can view this information:
 
 - **Admin page**: a grouped list of all crawlers, with last seen time, last page, and robots.txt status for the crawler.  
 - **Recent Pages**: From the admin page, you can select a crawler and see its latest visited pages, the response status WordPress observed, and a destination when WordPress exposes one for a retained 3xx response.
-- **Crawler Activity Overview**: Review 28-day visit totals, response-code health, crawler mix, a daily activity timeline, and crawler staleness. URL reports use up to the 50 most recent recorded visits per crawler.
-- **Crawler Status Overview**: Filter the main dashboard and crawler table by crawlers that visited within 28 days, have become stale, or have never visited. The unfiltered dashboard includes the stale-crawler age distribution alongside current activity; the Stale view focuses on that distribution, latest-visit details, and Recent Pages links instead of empty or potentially misleading historical metrics.
+- **Crawler Activity Overview**: Review fixed rolling 28-day visit totals, response-code health, crawler and purpose activity, a daily timeline, and crawler staleness. URL reports use up to the 50 most recent recorded visits per crawler.
+- **Crawler Status Overview**: Compare static summaries for crawlers that visited within 28 days, have become stale, or have never visited. Use the crawler table's Last seen and Purpose controls together to narrow detailed rows without changing the dashboard charts.
 - **CSV Reports**: Download all retained visits from each 2xx, 3xx, or 4xx report, across pagination. Retained history is limited to up to 50 recent visits per crawler and may include visits older than 28 days. Downloaded reports may contain sensitive URL paths; share them carefully.
 - **Header Codes for User-Agents**: Did a user-agent successfully visit a page (2xx), receive a 3xx response, or land on a page that was missing or inaccessible (4xx)? Crawler Record will show you. The 3xx report includes every retained 3xx status, including 304 Not Modified; only responses with an observable redirect destination show where the request was sent.
 - **Admin Bar (front-end)**: quick-glance status for all user-agent visits.
 - **Per Page/Post**: From the edit screen on any page or post, you can see the last time each crawler visited that page. Users with Crawler Record access can also open the main dashboard or an individual crawler's Recent Pages report from this box.
-- **Monthly Report by Email**: Designate which admin users recieve a monthly email update.
+- **Monthly Report by Email**: Designate which admin users receive a monthly email update.
+- **AI Training Preference**: Review the cross-vendor `__usage_ai-training` rules in the active robots.txt and see the effective preference for a particular post or page in its Crawler Record editor panel.
 
 **Robots-aware:** The plugin checks your **robots.txt** and evaluates Allow/Disallow rules for a given path. WordPress's “Discourage search engines” preference is reported separately because it asks compliant search engines to avoid indexing.
 
@@ -87,11 +88,19 @@ Several factors contribute, including your website's authority, popularity, inte
 
 == Upgrade Notice ==
 
-= 1.1.1 =
+= 1.2.0 =
 
-Important: Version 1.1.1 restores plugin initialization, crawler recording, and the admin interfaces affected by a packaging problem in 1.1.0.
+Adds early support for the emerging shared `__usage_ai-training` robots.txt preference signal, plus crawler-purpose reporting and performance improvements.
 
 == Changelog ==
+= 1.2.0 =
+
+* **AI training preference visibility:** Crawler Record checks robots.txt for the emerging shared [`__usage_ai-training`](https://datatracker.ietf.org/doc/draft-kelley-aipref-training-preference-signal/) signal and shows the effective preference sitewide and for individual posts and pages, alongside Google-Extended context.
+* Added rolling 28-day crawler-purpose reporting to dashboards and monthly emails, with combined Last seen and Purpose filters for the crawler table.
+* Updated documented crawler matching and presentation for Bingbot, rare Googlebot forms, and crawler-purpose categories.
+* Reduced ordinary-request overhead by loading services only when needed and moving data corrections to resumable migration batches.
+* Improved crawler-table explanations, filter presentation, responsive summaries, and purpose labels.
+
 = 1.1.1 =
 
 * Fixed a packaging issue that prevented Crawler Record from initializing, restoring crawler recording and its admin menu, editor box, dashboard, and front-end admin bar.

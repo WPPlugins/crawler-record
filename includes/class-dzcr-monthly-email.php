@@ -30,10 +30,16 @@ class DZCR_Monthly_Email {
 	 * delivery events. Role changes are deferred until shutdown because WordPress can
 	 * emit intermediate remove/add hooks before a compound role update is complete.
 	 *
-	 * @param callable $provider Returns aggregates and current crawler states.
+	 * @param callable $provider       Returns aggregates and current crawler states.
+	 * @param bool     $register_hooks Whether to attach direct WordPress hooks. Lazy
+	 *                                 event proxies disable registration and invoke the
+	 *                                 applicable method once for their current event.
 	 */
-	public function __construct( $provider ) {
+	public function __construct( $provider, $register_hooks = true ) {
 		$this->provider = $provider;
+		if ( ! $register_hooks ) {
+			return;
+		}
 		add_action( 'admin_menu', array( $this, 'menu' ), 20 );
 		add_action( 'admin_post_dzcr_email_settings', array( $this, 'save' ) );
 		add_action( 'admin_post_dzcr_email_token', array( $this, 'token_page' ) );
