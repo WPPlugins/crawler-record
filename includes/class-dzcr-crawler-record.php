@@ -331,7 +331,7 @@ class dzcr_Crawler_Record {
 		}
 
 		return array(
-			'aggregates'     => $this->get_daily_activity_aggregates(),
+			'aggregates'     => $this->get_daily_activity_aggregates( '', 32 ),
 			'states'         => $states,
 			'mix'            => array_keys( $groups ),
 			'purpose_labels' => $this->agent_category_taxonomy(),
@@ -1827,7 +1827,8 @@ class dzcr_Crawler_Record {
      * @return array<int,array<string,mixed>> Retained activity rows for reporting.
      */
     private function get_recent_activity_records( string $agent_key = '', bool $include_redirect = false ): array {
-        $records = [];
+		$records       = [];
+		$history_limit = $this->get_recent_pages_limit();
 
         foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
             foreach ( $wrap['items'] as $key => $definition ) {
@@ -1835,7 +1836,9 @@ class dzcr_Crawler_Record {
                     continue;
                 }
 
-                foreach ( $this->get_recent_page_history( $key ) as $visit ) {
+				$history              = $this->get_recent_page_history( $key );
+				$history_limit_reached = count( $history ) >= $history_limit;
+				foreach ( $history as $visit ) {
                     $visit_ts = (float) $visit['ts'];
 					$record = [
                         'ts'     => $visit_ts,
@@ -1846,6 +1849,7 @@ class dzcr_Crawler_Record {
                         'group'  => (string) $group_label,
                         'agent'  => (string) $key,
                         'label'  => isset( $definition['label'] ) ? (string) $definition['label'] : (string) $key,
+						'history_limit_reached' => $history_limit_reached,
 					];
 					if ( ! empty( $visit['query_omitted'] ) ) {
 						$record['query_omitted'] = true;
@@ -1884,17 +1888,110 @@ class dzcr_Crawler_Record {
     }
 
 	/**
+	 * Summarizes bounded URL-level history without reading or retaining more data.
+	 *
+	 * Dates describe only the supplied retained rows. The limit flag warns that older
+	 * matching visits may have rolled out of detailed history even though daily totals
+	 * remain available separately.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param array<int,array<string,mixed>> $records       Retained visit rows.
+	 * @param bool                           $limit_reached Whether the known crawler history reached its bound.
+	 * @return array{visits:int,unique_urls:int,oldest:float,newest:float,limit_reached:bool}
+	 */
+	private function retained_history_summary( array $records, bool $limit_reached = false ): array {
+		$unique_urls = array();
+		$oldest      = 0.0;
+		$newest      = 0.0;
+		foreach ( $records as $record ) {
+			if ( ! is_array( $record ) ) {
+				continue;
+			}
+			if ( ! empty( $record['history_limit_reached'] ) ) {
+				$limit_reached = true;
+			}
+			if ( isset( $record['url'] ) && is_scalar( $record['url'] ) ) {
+				$url_key = wp_json_encode( array( (string) $record['url'], ! empty( $record['query_omitted'] ) ) );
+				if ( is_string( $url_key ) ) {
+					$unique_urls[ $url_key ] = true;
+				}
+			}
+			if ( isset( $record['ts'] ) && is_scalar( $record['ts'] ) && is_numeric( $record['ts'] ) ) {
+				$timestamp = (float) $record['ts'];
+				if ( $timestamp > 0 ) {
+					$oldest = $oldest > 0 ? min( $oldest, $timestamp ) : $timestamp;
+					$newest = max( $newest, $timestamp );
+				}
+			}
+		}
+		return array(
+			'visits'        => count( $records ),
+			'unique_urls'   => count( $unique_urls ),
+			'oldest'        => $oldest,
+			'newest'        => $newest,
+			'limit_reached' => $limit_reached,
+		);
+	}
+
+	/**
+	 * Renders a concise scope note for retained crawler detail.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param array<int,array<string,mixed>> $records        Retained visit rows.
+	 * @param bool                           $single_crawler Whether the rows belong to one crawler.
+	 * @param bool                           $limit_reached  Whether that crawler is known to be at its history bound.
+	 */
+	private function render_retained_history_summary( array $records, bool $single_crawler = false, bool $limit_reached = false ) {
+		$summary = $this->retained_history_summary( $records, $limit_reached );
+		if ( 0 === $summary['visits'] || $summary['oldest'] <= 0 || $summary['newest'] <= 0 ) {
+			return;
+		}
+		$date_format  = get_option( 'date_format' );
+		$date_format  = is_string( $date_format ) && '' !== $date_format ? $date_format : 'F j, Y';
+		$oldest       = wp_date( $date_format, (int) floor( $summary['oldest'] ), wp_timezone() );
+		$newest       = wp_date( $date_format, (int) floor( $summary['newest'] ), wp_timezone() );
+		/* translators: %s: number of retained visits. */
+		$visits       = sprintf( _n( '%s visit', '%s visits', $summary['visits'], 'crawler-record' ), number_format_i18n( $summary['visits'] ) );
+		/* translators: %s: number of unique retained URLs. */
+		$unique_urls  = sprintf( _n( '%s unique URL', '%s unique URLs', $summary['unique_urls'], 'crawler-record' ), number_format_i18n( $summary['unique_urls'] ) );
+
+		echo '<div class="notice notice-info inline dzcr-retained-history-summary"><p>';
+		/* translators: 1: retained visit count, 2: unique URL count, 3: oldest retained date, 4: newest retained date. */
+		echo esc_html( sprintf( __( 'Retained detail: %1$s across %2$s, from %3$s through %4$s.', 'crawler-record' ), $visits, $unique_urls, $oldest, $newest ) );
+		if ( $summary['limit_reached'] ) {
+			$limit = number_format_i18n( $this->get_recent_pages_limit() );
+			if ( $single_crawler ) {
+				/* translators: %s: maximum retained visits for one crawler. */
+				echo ' ' . esc_html( sprintf( __( 'This crawler has reached the %s-visit history limit, so older visits may no longer be available.', 'crawler-record' ), $limit ) );
+			} else {
+				/* translators: %s: maximum retained visits for one crawler. */
+				echo ' ' . esc_html( sprintf( __( 'At least one crawler has reached the %s-visit history limit, so older matching visits may no longer be available.', 'crawler-record' ), $limit ) );
+			}
+		}
+		echo '</p></div>';
+	}
+
+	/**
 	 * Returns bounded daily aggregates decorated with crawler presentation metadata.
 	 * Each row carries stable purpose identifiers for overlapping-category charts;
 	 * this reporting metadata is derived at read time and is never persisted.
 	 *
 	 * @since 1.0.0
+	 * @since 1.3.0 Added an explicit reporting window so monthly reports can read
+	 *              retained days without expanding the dashboard's 28-day scope.
 	 *
 	 * @param string $agent_key Optional. Crawler key used to restrict results. Default empty.
+	 * @param int    $days      Optional. Number of site-local dates to return. Default 28.
 	 * @return array<int,array<string,mixed>> Rows consumed by the dashboard script.
 	 */
-	private function get_daily_activity_aggregates( string $agent_key = '' ): array {
+	private function get_daily_activity_aggregates( string $agent_key = '', int $days = 28 ): array {
 		$aggregates = [];
+		$days       = max( 1, min( 32, $days ) );
+		$today      = new DateTimeImmutable( 'today', wp_timezone() );
+		$oldest     = $today->modify( '-' . ( $days - 1 ) . ' days' )->format( 'Y-m-d' );
+		$newest     = $today->format( 'Y-m-d' );
 		foreach ( $this->get_agent_groups() as $group_label => $wrap ) {
 			foreach ( $wrap['items'] as $key => $definition ) {
 				if ( $this->is_robots_only_agent( $key ) || ( '' !== $agent_key && $agent_key !== $key ) ) {
@@ -1902,6 +1999,9 @@ class dzcr_Crawler_Record {
 				}
 				$state = $this->dzcr_storage->get_state( $key );
 				foreach ( isset( $state['daily'] ) && is_array( $state['daily'] ) ? $state['daily'] : [] as $day => $bucket ) {
+					if ( ! is_string( $day ) || $day < $oldest || $day > $newest ) {
+						continue;
+					}
 					$aggregates[] = [
 						'day'      => (string) $day,
 						'total'    => isset( $bucket['total'] ) ? (int) $bucket['total'] : 0,
@@ -2320,6 +2420,9 @@ class dzcr_Crawler_Record {
 		}
 		echo '<p>' . esc_html__( 'Each row is a historical observation of one retained request. The same URL can appear in more than one report if the site returned different responses at different times.', 'crawler-record' ) . '</p>';
 		echo '</section>';
+			if ( 1 === $paged && ! empty( $records ) ) {
+				$this->render_retained_history_summary( $records );
+			}
 		if ( 1 === $paged ) {
 			$this->render_recent_activity_dashboard( '', $report, $records, null, $report_start );
 		}
@@ -3008,7 +3111,7 @@ class dzcr_Crawler_Record {
             return;
         }
 
-		echo '<p style="margin-top:10px;">' . esc_html__( 'Up to 50 of this crawler’s latest recorded frontend visits, shown from newest to oldest.', 'crawler-record' ) . '</p>';
+			$this->render_retained_history_summary( $history, true, count( $history ) >= $this->get_recent_pages_limit() );
 		echo '<table class="widefat striped dzcr-history-table" style="margin-top:16px;">';
 		echo '<caption class="screen-reader-text">' . esc_html__( 'Latest recorded visits from this crawler, newest first', 'crawler-record' ) . '</caption>';
         echo '<thead><tr>';

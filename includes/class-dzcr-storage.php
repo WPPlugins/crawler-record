@@ -345,7 +345,7 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 		}
 
 		/**
-		 * Rebuilds 28-day counters when upgrading state created before schema two.
+		 * Rebuilds bounded daily counters when upgrading state created before schema two.
 		 *
 		 * @since 1.0.0
 		 *
@@ -386,7 +386,7 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 		}
 
 		/**
-		 * Validates counters and retains today plus the preceding 27 local dates.
+		 * Validates counters and retains today plus the preceding 31 local dates.
 		 *
 		 * @since 1.0.0
 		 *
@@ -396,7 +396,7 @@ if ( ! class_exists( 'DZCR_Storage', false ) ) {
 		private function normalize_daily( array $daily ) {
 			$timezone = wp_timezone();
 			$today    = new DateTimeImmutable( 'today', $timezone );
-			$oldest   = $today->modify( '-27 days' )->format( 'Y-m-d' );
+			$oldest   = $today->modify( '-31 days' )->format( 'Y-m-d' );
 			$newest   = $today->format( 'Y-m-d' );
 			$clean    = array();
 			foreach ( $daily as $date => $bucket ) {

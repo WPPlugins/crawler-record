@@ -713,7 +713,7 @@ class DZCR_Monthly_Email {
 		$body .= '<p>' . esc_html__( 'The report helps you stay informed about:', 'crawler-record' ) . '</p><ul>';
 		$body .= '<li>' . esc_html__( 'Which crawlers are active, stale, or haven’t been seen', 'crawler-record' ) . '</li>';
 		$body .= '<li>' . esc_html__( 'Unsuccessful responses that may need attention', 'crawler-record' ) . '</li>';
-		$body .= '<li>' . esc_html__( 'Crawler visits and response totals from the last 28 days', 'crawler-record' ) . '</li></ul>';
+		$body .= '<li>' . esc_html__( 'Crawler visits and response totals from the previous month', 'crawler-record' ) . '</li></ul>';
 		$body .= '<p><a href="' . esc_url( $link ) . '" style="display:inline-block;padding:10px 16px;border-radius:4px;background:#2271b1;color:#ffffff;text-decoration:none;font-weight:600;">' . esc_html__( 'Confirm subscription', 'crawler-record' ) . '</a></p>';
 		if ( $settings ) {
 			$body .= '<p>' . sprintf(
@@ -897,7 +897,7 @@ class DZCR_Monthly_Email {
 	/**
 	 * Generates from the same core data source without changing delivery state.
 	 *
-	 * @return array Current rolling 28-day dashboard summary.
+	 * @return array Previous-calendar-month activity and current crawler status.
 	 */
 	public function report() {
 		return DZCR_Monthly_Report::calculate( call_user_func( $this->provider ) );
@@ -943,7 +943,7 @@ class DZCR_Monthly_Email {
 	 *
 	 * @param int    $id     Recipient user ID.
 	 * @param string $hash   Active subscription digest.
-	 * @param array  $report Current bounded dashboard summary.
+	 * @param array  $report Bounded monthly report summary.
 	 * @return bool Whether no retry is needed for this recipient.
 	 */
 	private function send_report( $id, $hash, array $report ) {
@@ -974,7 +974,9 @@ class DZCR_Monthly_Email {
 		try {
 			$p = get_option( 'dzcr_monthly_email_retry_payload', null );
 			delete_option( 'dzcr_monthly_email_retry_payload' );
-			if ( ! is_array( $p ) || empty( $p['expires'] ) || $p['expires'] < time() || ! isset( $p['report'], $p['users'] ) || ! is_array( $p['report'] ) || ! is_array( $p['users'] ) || ( $p['report']['month'] ?? '' ) !== wp_date( 'Y-m' ) ) {
+			$current_month = new DateTimeImmutable( 'first day of this month', wp_timezone() );
+			$report_month  = $current_month->modify( '-1 month' )->format( 'Y-m' );
+			if ( ! is_array( $p ) || empty( $p['expires'] ) || $p['expires'] < time() || ! isset( $p['report'], $p['users'] ) || ! is_array( $p['report'] ) || ! is_array( $p['users'] ) || ( $p['report']['month'] ?? '' ) !== $report_month ) {
 				return;
 			}
 			foreach ( $p['users'] as $id => $hash ) {

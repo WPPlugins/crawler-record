@@ -11,32 +11,37 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** Shares the core's normalized dashboard observations without recording requests. */
 class DZCR_Monthly_Report {
 	/**
-	 * Summarizes normalized dashboard inputs for the existing inclusive 28-day window.
+	 * Summarizes normalized dashboard inputs for the previous calendar month.
 	 *
 	 * The dashboard provider supplies configured provider and purpose order plus its
-	 * already-bounded unique-URL count so the email can match the dashboard without
+	 * already-bounded unique-URL estimate so the email can provide useful context without
 	 * receiving or retaining URL-level or user-agent data. Purpose counts overlap
 	 * when a crawler has more than one documented use.
 	 *
 	 * @since 1.1.0
 	 * @since 1.2.0 Added overlapping purpose totals.
+	 * @since 1.3.0 Changed activity totals to the previous calendar month.
 	 *
 	 * @param array $input Core-provided aggregates, crawler states, labels, and URL count.
 	 * @return array Bounded metrics without URLs or user agents.
 	 */
 	public static function calculate( array $input ) {
-		$timezone = wp_timezone();
-		$today    = new DateTimeImmutable( 'today', $timezone );
-		$start    = $today->modify( '-27 days' )->format( 'Y-m-d' );
-		$end      = $today->format( 'Y-m-d' );
-		$window    = array();
-		$fixed_mix = isset( $input['mix'] ) && is_array( $input['mix'] );
-		$result    = array(
-			'version'     => 3,
+		$timezone         = wp_timezone();
+		$today            = new DateTimeImmutable( 'today', $timezone );
+		$current_month    = $today->modify( 'first day of this month' );
+		$report_month     = $current_month->modify( '-1 month' );
+		$report_month_end = $current_month->modify( '-1 day' );
+		$start            = $report_month->format( 'Y-m-d' );
+		$end              = $report_month_end->format( 'Y-m-d' );
+		$window           = array();
+		$fixed_mix        = isset( $input['mix'] ) && is_array( $input['mix'] );
+		$result           = array(
+			'version'     => 4,
 			'generated'   => time(),
-			'month'       => $today->format( 'Y-m' ),
+			'month'       => $report_month->format( 'Y-m' ),
 			'start'       => $start,
 			'end'         => $end,
+			'incomplete_coverage' => self::has_incomplete_coverage( $today ),
 			'total'       => 0,
 			'unique_urls' => isset( $input['unique_urls'] ) && is_numeric( $input['unique_urls'] ) ? max( 0, (int) $input['unique_urls'] ) : 0,
 			'responses'   => array( '2xx' => 0, '3xx' => 0, '4xx' => 0, 'unknown' => 0 ),
@@ -63,8 +68,8 @@ class DZCR_Monthly_Report {
 			}
 		}
 
-		for ( $i = 27; $i >= 0; --$i ) {
-			$window[ $today->modify( '-' . $i . ' days' )->format( 'Y-m-d' ) ] = true;
+		for ( $date = $report_month; $date <= $report_month_end; $date = $date->modify( '+1 day' ) ) {
+			$window[ $date->format( 'Y-m-d' ) ] = true;
 		}
 		foreach ( isset( $input['aggregates'] ) && is_array( $input['aggregates'] ) ? $input['aggregates'] : array() as $row ) {
 			if ( ! is_array( $row ) || ! isset( $row['day'] ) || ! is_string( $row['day'] ) || ! isset( $window[ $row['day'] ] ) ) {
@@ -118,20 +123,41 @@ class DZCR_Monthly_Report {
 	}
 
 	/**
-	 * Returns the localized month-and-year label for a generated report.
+	 * Detects when the previous month extends beyond the retained daily window.
+	 * Missing daily buckets cannot establish coverage because days without visits
+	 * have no bucket. Use the retention boundary instead.
 	 *
-	 * @param array $report Current dashboard summary.
+	 * @param DateTimeImmutable $today Current date in the site's timezone.
+	 * @return bool Whether some of the previous month falls outside the window.
+	 */
+	public static function has_incomplete_coverage( DateTimeImmutable $today ) {
+		$month_start = $today->modify( 'first day of this month' )->modify( '-1 month' )->setTime( 0, 0 );
+		$oldest      = $today->setTime( 0, 0 )->modify( '-31 days' );
+		return $month_start < $oldest;
+	}
+
+	/**
+	 * Returns the localized month-and-year label for the report period.
+	 *
+	 * @param array $report Monthly report summary.
 	 * @return string Site-local month and year.
 	 */
 	public static function month_label( array $report ) {
+		$timezone = wp_timezone();
+		$month    = isset( $report['month'] ) && is_string( $report['month'] )
+			? DateTimeImmutable::createFromFormat( '!Y-m', $report['month'], $timezone )
+			: false;
+		if ( false !== $month && $month->format( 'Y-m' ) === $report['month'] ) {
+			return wp_date( 'F Y', $month->getTimestamp(), $timezone );
+		}
 		$generated = isset( $report['generated'] ) && is_numeric( $report['generated'] ) ? (int) $report['generated'] : time();
-		return wp_date( 'F Y', $generated, wp_timezone() );
+		return wp_date( 'F Y', $generated, $timezone );
 	}
 
 	/**
 	 * Returns the approved subject before the transport strips header newlines.
 	 *
-	 * @param array $report Current dashboard summary.
+	 * @param array $report Monthly report summary.
 	 * @return string Month, report name, and site name.
 	 */
 	public static function subject( array $report ) {
@@ -215,7 +241,7 @@ class DZCR_Monthly_Report {
 	 * @since 1.1.0
 	 * @since 1.2.0 Added the optional purpose summary for version-three reports.
 	 *
-	 * @param array  $report      Current dashboard summary.
+	 * @param array  $report      Monthly report summary.
 	 * @param string $unsubscribe Recipient-specific public link, empty for previews.
 	 * @return string Escaped HTML email body.
 	 */
@@ -223,6 +249,8 @@ class DZCR_Monthly_Report {
 		$month         = self::month_label( $report );
 		$start         = self::date_label( $report['start'] ?? '' );
 		$end           = self::date_label( $report['end'] ?? '' );
+		$generated     = isset( $report['generated'] ) && is_numeric( $report['generated'] ) ? (int) $report['generated'] : time();
+		$generated_on  = self::date_label( wp_date( 'Y-m-d', $generated, wp_timezone() ) );
 		$site_name     = (string) get_bloginfo( 'name' );
 		$home_url      = self::http_url( home_url( '/' ) );
 		$dashboard_url = self::http_url( admin_url( 'admin.php?page=' . DZCR_ADMIN_SLUG ) );
@@ -236,19 +264,28 @@ class DZCR_Monthly_Report {
 		$html  = '<!doctype html><html lang="' . esc_attr( (string) get_bloginfo( 'language' ) ) . '"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div style="box-sizing:border-box;max-width:620px;margin:0 auto;padding:20px;font:16px/1.5 Arial,sans-serif;color:#1d2327">';
 		/* translators: %s: report month and year. */
 		$heading = sprintf( __( '%s Crawler Report', 'crawler-record' ), $month );
+		/* translators: %s: report month and year. */
+		$month_context = sprintf( __( 'During %s', 'crawler-record' ), $month );
+		/* translators: %s: report month and year. */
+		$mix_heading = sprintf( __( 'Crawler mix — %s', 'crawler-record' ), $month );
+		/* translators: %s: report month and year. */
+		$purpose_heading = sprintf( __( 'Crawler visits by purpose — %s', 'crawler-record' ), $month );
 		$html .= '<p style="margin:0 0 8px;color:#50575e">' . $site . '</p><h1 style="margin:0 0 8px;font-size:28px;line-height:1.25">' . esc_html( $heading ) . '</h1>';
 		/* translators: 1: report start date, 2: report end date. */
 		$html .= '<p style="margin:0 0 24px;color:#50575e">' . esc_html( sprintf( __( 'Crawler activity recorded from %1$s through %2$s.', 'crawler-record' ), $start, $end ) ) . '</p>';
+		if ( ! empty( $report['incomplete_coverage'] ) ) {
+			$html .= '<p style="margin:0 0 24px;padding:12px;border-left:4px solid #dba617;background:#fcf9e8">' . esc_html__( 'This report ran late, so some days are outside the retained activity window. Monthly totals may be incomplete.', 'crawler-record' ) . '</p>';
+		}
 
 		$html .= '<table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 20px"><tbody>';
-		$html .= self::card( __( 'Crawler visits', 'crawler-record' ), $report['total'] ?? 0, __( 'In the last 28 days', 'crawler-record' ), '#2271b1', '#f0f6fc' );
+		$html .= self::card( __( 'Crawler visits', 'crawler-record' ), $report['total'] ?? 0, $month_context, '#2271b1', '#f0f6fc' );
 		$html .= self::card( __( 'Unique URLs', 'crawler-record' ), $report['unique_urls'] ?? 0, __( 'In the latest recorded visits', 'crawler-record' ), '#2271b1', '#f0f6fc' );
-		$html .= self::card( __( 'Success (2xx)', 'crawler-record' ), $report['responses']['2xx'] ?? 0, __( 'In the last 28 days', 'crawler-record' ), '#00a32a', '#edfaef' );
-		$html .= self::card( __( 'Redirects (3xx)', 'crawler-record' ), $report['responses']['3xx'] ?? 0, __( 'In the last 28 days', 'crawler-record' ), '#dba617', '#fcf9e8' );
-		$html .= self::card( __( 'Request errors (4xx)', 'crawler-record' ), $report['responses']['4xx'] ?? 0, __( 'In the last 28 days', 'crawler-record' ), '#d63638', '#fcf0f1' );
+		$html .= self::card( __( 'Success (2xx)', 'crawler-record' ), $report['responses']['2xx'] ?? 0, $month_context, '#00a32a', '#edfaef' );
+		$html .= self::card( __( 'Redirects (3xx)', 'crawler-record' ), $report['responses']['3xx'] ?? 0, $month_context, '#dba617', '#fcf9e8' );
+		$html .= self::card( __( 'Request errors (4xx)', 'crawler-record' ), $report['responses']['4xx'] ?? 0, $month_context, '#d63638', '#fcf0f1' );
 		$html .= '</tbody></table>';
 
-		$html .= '<h2 style="margin:28px 0 8px;font-size:21px">' . esc_html__( 'Crawler mix — last 28 days', 'crawler-record' ) . '</h2>';
+		$html .= '<h2 style="margin:28px 0 8px;font-size:21px">' . esc_html( $mix_heading ) . '</h2>';
 		$html .= self::count_table( isset( $report['mix'] ) && is_array( $report['mix'] ) ? $report['mix'] : array(), __( 'Provider', 'crawler-record' ), __( 'Visits', 'crawler-record' ), true );
 
 		if ( isset( $report['purposes'] ) && is_array( $report['purposes'] ) && ! empty( $report['purposes'] ) ) {
@@ -263,7 +300,7 @@ class DZCR_Monthly_Report {
 				}
 			}
 			if ( ! empty( $purpose_rows ) ) {
-				$html .= '<h2 style="margin:28px 0 8px;font-size:21px">' . esc_html__( 'Crawler visits by purpose — last 28 days', 'crawler-record' ) . '</h2>';
+				$html .= '<h2 style="margin:28px 0 8px;font-size:21px">' . esc_html( $purpose_heading ) . '</h2>';
 				$html .= self::count_table( $purpose_rows, __( 'Purpose', 'crawler-record' ), __( 'Visits', 'crawler-record' ) );
 				$html .= '<p style="margin:-14px 0 24px;color:#646970;font-size:13px">' . esc_html__( 'A crawler with multiple purposes is counted in each applicable row, so these values do not form a single total.', 'crawler-record' ) . '</p>';
 			}
@@ -271,7 +308,7 @@ class DZCR_Monthly_Report {
 
 		$html .= '<h2 style="margin:28px 0 4px;font-size:21px">' . esc_html__( 'Current crawler status', 'crawler-record' ) . '</h2>';
 		/* translators: %s: site-formatted report generation date. */
-		$html .= '<p style="margin:0 0 8px;color:#50575e">' . esc_html( sprintf( __( 'As of %s', 'crawler-record' ), $end ) ) . '</p>';
+		$html .= '<p style="margin:0 0 8px;color:#50575e">' . esc_html( sprintf( __( 'As of %s', 'crawler-record' ), $generated_on ) ) . '</p>';
 		$status_labels = array( 'Active' => __( 'Active', 'crawler-record' ), 'Stale' => __( 'Stale', 'crawler-record' ), 'Never seen' => __( 'Never seen', 'crawler-record' ) );
 		$status_rows   = array();
 		foreach ( $status_labels as $key => $label ) {

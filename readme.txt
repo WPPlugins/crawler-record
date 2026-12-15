@@ -2,9 +2,9 @@
 Contributors: dizzysoft
 Tags: googlebot, gptbot, seo, robots, crawling
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Crawler Record tells you the last time each of the most common search/LLM chatbots visited (Google, ChatGPT, etc) and the pages at which they looked. 
@@ -27,14 +27,14 @@ Crawler Record tells you the last time each of the most common search/LLM chatbo
 Site users with `manage_options` can view this information:
 
 - **Admin page**: a grouped list of all crawlers, with last seen time, last page, and robots.txt status for the crawler.  
-- **Recent Pages**: From the admin page, you can select a crawler and see its latest visited pages, the response status WordPress observed, and a destination when WordPress exposes one for a retained 3xx response.
+- **Recent Pages**: From the admin page, you can select a crawler and see its latest visited pages, the response status WordPress observed, and a destination when WordPress exposes one for a retained 3xx response. Coverage summaries show retained visits, unique URLs, dates, and when the history limit has been reached.
 - **Crawler Activity Overview**: Review fixed rolling 28-day visit totals, response-code health, crawler and purpose activity, a daily timeline, and crawler staleness. URL reports use up to the 50 most recent recorded visits per crawler.
 - **Crawler Status Overview**: Compare static summaries for crawlers that visited within 28 days, have become stale, or have never visited. Use the crawler table's Last seen and Purpose controls together to narrow detailed rows without changing the dashboard charts.
 - **CSV Reports**: Download all retained visits from each 2xx, 3xx, or 4xx report, across pagination. Retained history is limited to up to 50 recent visits per crawler and may include visits older than 28 days. Downloaded reports may contain sensitive URL paths; share them carefully.
 - **Header Codes for User-Agents**: Did a user-agent successfully visit a page (2xx), receive a 3xx response, or land on a page that was missing or inaccessible (4xx)? Crawler Record will show you. The 3xx report includes every retained 3xx status, including 304 Not Modified; only responses with an observable redirect destination show where the request was sent.
 - **Admin Bar (front-end)**: quick-glance status for all user-agent visits.
 - **Per Page/Post**: From the edit screen on any page or post, you can see the last time each crawler visited that page. Users with Crawler Record access can also open the main dashboard or an individual crawler's Recent Pages report from this box.
-- **Monthly Report by Email**: Designate which admin users receive a monthly email update.
+- **Monthly Report by Email**: Designate which admin users receive an update covering the previous calendar month.
 - **AI Training Preference**: Review the cross-vendor `__usage_ai-training` rules in the active robots.txt and see the effective preference for a particular post or page in its Crawler Record editor panel.
 
 **Robots-aware:** The plugin checks your **robots.txt** and evaluates Allow/Disallow rules for a given path. WordPress's “Discourage search engines” preference is reported separately because it asks compliant search engines to avoid indexing.
@@ -86,13 +86,15 @@ Several factors contribute, including your website's authority, popularity, inte
 3. Delve into successful visits (2xx HTTP response codes) of crawlers.
 4. The dashboard lists common crawlers from platforms such as Google, Bing, ChatGPT/OpenAI, Claude/Anthropic, and many more.
 
-== Upgrade Notice ==
-
-= 1.2.0 =
-
-Adds early support for the emerging shared `__usage_ai-training` robots.txt preference signal, plus crawler-purpose reporting and performance improvements.
-
 == Changelog ==
+= 1.3.0 =
+
+* Monthly email activity totals now cover the entire previous calendar month, while dashboard activity totals and charts cover the rolling last 28 days.
+* Monthly email cards and section headings now name the exact calendar month they summarize.
+* Delayed monthly reports now warn when the retained activity window cannot cover the full month.
+* Added retained-visit counts, unique-URL counts, date coverage, and history-limit notices to crawler and response reports.
+* Confirmed compatibility with WordPress 7.2.
+
 = 1.2.0 =
 
 * **AI training preference visibility:** Crawler Record checks robots.txt for the emerging shared [`__usage_ai-training`](https://datatracker.ietf.org/doc/draft-kelley-aipref-training-preference-signal/) signal and shows the effective preference sitewide and for individual posts and pages, alongside Google-Extended context.
@@ -187,7 +189,7 @@ This plugin stores:
 
 Stored source and redirect URLs retain only the safe numeric WordPress routing parameters `p`, `page_id`, and `attachment_id`. All other query parameters and all fragments are omitted. Newly recorded URLs with omitted parameters are identified by a “Parameters omitted” badge; the badge is not part of the stored or linked URL. Incoming hosts are validated and used only for reporting; they are never used for redirects, filesystem access, or outbound requests. Existing URL length limits apply independently to redirect sources and destinations.
 
-Optional monthly email reporting additionally stores selected WordPress user IDs and their account email addresses for consent validation, hashed confirmation tokens, short-lived per-user invitation cooldowns, and bounded delivery state. These options are non-autoloaded and isolated per site on multisite. Reports calculate current values from the same bounded data used by the dashboard and retain no month-to-month report history. A failed delivery temporarily stores its bounded report payload for one retry.
+Optional monthly email reporting additionally stores selected WordPress user IDs and their account email addresses for consent validation, hashed confirmation tokens, short-lived per-user invitation cooldowns, and bounded delivery state. These options are non-autoloaded and isolated per site on multisite. Reports use bounded daily totals for the previous calendar month and retain no month-to-month report history. A failed delivery temporarily stores its bounded report payload for one retry.
 
 Only explicitly selected users receive confirmation invitations; reports require their confirmation. Emails leave the site through its configured WordPress email transport and provider, not an analytics service. Confirmation and unsubscribe endpoints are public bearer-link pages exposing no report data. The email provider and recipients can access or forward email contents.
 
