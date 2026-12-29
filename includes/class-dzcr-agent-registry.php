@@ -92,6 +92,55 @@ if ( ! class_exists( 'DZCR_Agent_Registry', false ) ) {
 			if ( ! is_array( $groups ) ) {
 				$groups = $this->defaults;
 			}
+			$used = array();
+			$registered_patterns = array();
+			$companion_examples = array();
+			foreach ( $groups as $group ) {
+				foreach ( is_array( $group ) && isset( $group['items'] ) && is_array( $group['items'] ) ? $group['items'] : array() as $key => $definition ) {
+					if ( is_string( $key ) ) {
+						$used[ sanitize_key( $key ) ] = true;
+					}
+					if ( is_array( $definition ) && isset( $definition['pattern'] ) && is_string( $definition['pattern'] ) && ( $definition['type'] ?? '' ) !== 'robots-only' ) {
+						$registered_patterns[] = $definition['pattern'];
+					}
+				}
+			}
+			foreach ( function_exists( 'dzcr_companion_definitions' ) ? dzcr_companion_definitions() : array() as $companion_id => $companion ) {
+				$label = $companion['label'];
+				if ( isset( $groups[ $label ] ) && ( ! is_array( $groups[ $label ] ) || ! isset( $groups[ $label ]['items'] ) || ! is_array( $groups[ $label ]['items'] ) ) ) {
+					continue;
+				}
+				foreach ( $companion['agents'] as $key => $agent ) {
+					if ( isset( $used[ $key ] ) ) {
+						continue;
+					}
+					$overlap = false;
+					foreach ( $agent['examples'] as $example ) {
+						foreach ( $registered_patterns as $pattern ) {
+							if ( ( '#' === substr( $pattern, 0, 1 ) && 1 === @preg_match( $pattern, $example ) ) || ( '#' !== substr( $pattern, 0, 1 ) && 0 === strcasecmp( $pattern, $example ) ) ) {
+								$overlap = true;
+							}
+						}
+					}
+					foreach ( $companion_examples as $example ) {
+						if ( 1 === @preg_match( $agent['pattern'], $example ) ) {
+							$overlap = true;
+						}
+					}
+					if ( $overlap ) {
+						continue;
+					}
+					if ( ! isset( $groups[ $label ] ) ) {
+						$groups[ $label ] = array( 'doc' => '', 'items' => array() );
+					}
+					$agent['_dzcr_companion_markers'] = $companion['markers'];
+					$agent['_dzcr_companion_id'] = $companion_id;
+					$groups[ $label ]['items'][ $key ] = $agent;
+					$used[ $key ] = true;
+					$registered_patterns[] = $agent['pattern'];
+					$companion_examples = array_merge( $companion_examples, $agent['examples'] );
+				}
+			}
 			try {
 				/**
 				 * Filters the display and matching order of crawler provider groups.
@@ -163,7 +212,11 @@ if ( ! class_exists( 'DZCR_Agent_Registry', false ) ) {
 		}
 
 		/**
-		 * Returns every crawler key whose definition matches the supplied UA.
+		 * Returns crawler keys matching the supplied UA.
+		 *
+		 * Existing definitions retain their established overlapping-match behavior.
+		 * Additional matches are accepted only when no existing definition matches and
+		 * exactly one additional definition matches, preventing ambiguous double counts.
 		 *
 		 * @since 1.0.0
 		 *
@@ -172,22 +225,27 @@ if ( ! class_exists( 'DZCR_Agent_Registry', false ) ) {
 		 */
 		public function matching_keys( $ua ) {
 			$keys = array();
+			$companion_keys = array();
 			foreach ( $this->flat() as $key => $definition ) {
 				// Robots.txt control tokens support policy reporting but never match HTTP traffic.
 				if ( isset( $definition['type'] ) && 'robots-only' === $definition['type'] ) {
+					continue;
+				}
+				$markers = isset( $definition['_dzcr_companion_markers'] ) && is_array( $definition['_dzcr_companion_markers'] ) ? $definition['_dzcr_companion_markers'] : array();
+				if ( $markers && ! array_filter( $markers, static function ( $marker ) use ( $ua ) { return is_string( $marker ) && false !== stripos( $ua, $marker ); } ) ) {
 					continue;
 				}
 				$pattern = $definition['pattern'];
 				if ( '#' === substr( $pattern, 0, 1 ) ) {
 					$matched = @preg_match( $pattern, $ua );
 					if ( 1 === $matched ) {
-						$keys[] = $key;
+						if ( $markers ) { $companion_keys[] = $key; } else { $keys[] = $key; }
 					}
 				} elseif ( 0 === strcasecmp( $ua, $pattern ) ) {
 					$keys[] = $key;
 				}
 			}
-			return $keys;
+			return ! $keys && 1 === count( $companion_keys ) ? $companion_keys : $keys;
 		}
 
 		/**

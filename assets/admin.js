@@ -776,26 +776,7 @@
 			dashboardGrid.classList.toggle('dzcr-dashboard-grid-report', ['successes', 'redirects', 'statuses'].includes(config.mode));
 		}
 		const exactStatuses = config.mode === 'successes' || config.mode === 'redirects' || config.mode === 'statuses';
-		// The fixed main view shares its PHP summary with monthly emails.
-		const summary = config.mode === 'main' && config.summary && typeof config.summary === 'object' ? config.summary : null;
-		const aggregateStatuses = summary ? summary.responses : statusCounts(aggregates, exactStatuses);
-		if (!exactStatuses) {
-			const urls = new Set(records.map((record) => JSON.stringify([record.url, Boolean(record.query_omitted)])));
-			const cards = {
-				visits: summary ? summary.total : aggregates.reduce((sum, row) => sum + aggregateTotal(row), 0),
-				urls: urls.size,
-                successes: aggregateStatuses['2xx'],
-                redirects: aggregateStatuses['3xx'],
-                statuses: aggregateStatuses['4xx']
-            };
-			Object.keys(cards).forEach((key) => {
-                const value = root.querySelector(`[data-dzcr-card="${key}"]`);
-                if (value) {
-                    value.textContent = cards[key];
-                }
-			});
-		}
-
+		const aggregateStatuses = statusCounts(aggregates, exactStatuses);
 	        renderDonut(document.getElementById('dzcr-status-chart'), aggregateStatuses);
 		renderTimeline(document.getElementById('dzcr-timeline-chart'), aggregates);
 		renderStaleness(document.getElementById('dzcr-staleness-chart'));

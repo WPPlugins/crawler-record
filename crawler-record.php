@@ -3,7 +3,7 @@
  * Plugin Name: Crawler Record
  * Plugin URI:  https://www.dizzysoft.com/crawler-record-plugin-for-wordpress/
  * Description: See when common search and AI crawlers visit your WordPress site, which pages they request, and how your site responds.
- * Version:     1.3.0
+ * Version:     1.4.0
  * Requires at least: 6.4
  * Requires PHP: 8.2
  * Author:      dizzysoft
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'DZCR_CRAWLER_RECORD_VERSION' ) ) {
-	define( 'DZCR_CRAWLER_RECORD_VERSION', '1.3.0' );
+	define( 'DZCR_CRAWLER_RECORD_VERSION', '1.4.0' );
 }
 if ( ! defined( 'DZCR_PLUGIN_FILE' ) ) {
 	define( 'DZCR_PLUGIN_FILE', __FILE__ );
@@ -51,6 +51,99 @@ if ( ! defined( 'DZCR_RESPONSES_SLUG' ) ) {
 }
 if ( ! defined( 'DZCR_ERRORS_SLUG' ) ) {
 	define( 'DZCR_ERRORS_SLUG', DZCR_STATUSES_SLUG );
+}
+
+/**
+ * Returns request-local crawler definitions registered for this site.
+ *
+ * Definitions include stable identifiers, labels, literal user-agent markers,
+ * optional purposes, and named patterns. The separate filter preserves the
+ * inexpensive anonymous-request prefilter. No state is read or stored here.
+ *
+ * @return array Validated crawler definitions keyed by identifier.
+ */
+function dzcr_companion_definitions() {
+	if ( false === has_filter( 'dzcr_private_companions' ) ) {
+		return array();
+	}
+	$valid = array();
+	try {
+		$items = apply_filters( 'dzcr_private_companions', array() );
+	} catch ( Throwable $error ) {
+		$items = array();
+	}
+	foreach ( is_array( $items ) ? array_slice( $items, 0, 20, true ) : array() as $id => $item ) {
+		if ( ! is_string( $id ) || ! preg_match( '/^[a-z][a-z0-9_]{0,23}$/D', $id ) || ! is_array( $item ) || empty( $item['label'] ) || ! is_string( $item['label'] ) || empty( $item['markers'] ) || ! is_array( $item['markers'] ) || empty( $item['agents'] ) || ! is_array( $item['agents'] ) ) {
+			continue;
+		}
+		$markers = array();
+		foreach ( array_slice( $item['markers'], 0, 32 ) as $marker ) {
+			if ( is_string( $marker ) && preg_match( '/^[A-Za-z0-9_-]{3,64}$/D', $marker ) ) {
+				$markers[] = $marker;
+			}
+		}
+		if ( empty( $markers ) ) {
+			continue;
+		}
+		$purposes = array();
+		foreach ( isset( $item['purposes'] ) && is_array( $item['purposes'] ) ? array_slice( $item['purposes'], 0, 15, true ) : array() as $key => $label ) {
+			if ( is_string( $key ) && preg_match( '/^[a-z][a-z0-9_]{0,40}$/D', $key ) && 0 === strpos( $key, $id . '_' ) && is_string( $label ) && '' !== trim( $label ) ) {
+				$purposes[ $key ] = sanitize_text_field( $label );
+			}
+		}
+		$agents = array();
+		foreach ( array_slice( $item['agents'], 0, 100, true ) as $key => $agent ) {
+			// Invalid extension patterns are rejected without emitting warnings on public requests.
+			if ( ! is_string( $key ) || ! preg_match( '/^[a-z][a-z0-9_]{0,63}$/D', $key ) || 0 !== strpos( $key, $id . '_' ) || ! is_array( $agent ) || empty( $agent['pattern'] ) || ! is_string( $agent['pattern'] ) || strlen( $agent['pattern'] ) > 512 || '#' !== substr( $agent['pattern'], 0, 1 ) || false === @preg_match( $agent['pattern'], '' ) || empty( $agent['examples'] ) || ! is_array( $agent['examples'] ) || count( $agent['examples'] ) > 10 ) {
+				continue;
+			}
+			$examples_valid = true;
+			foreach ( $agent['examples'] as $example ) {
+				$has_marker = false;
+				foreach ( $markers as $marker ) {
+					$has_marker = $has_marker || ( is_string( $example ) && false !== stripos( $example, $marker ) );
+				}
+				if ( ! is_string( $example ) || strlen( $example ) > 512 || ! $has_marker || 1 !== @preg_match( $agent['pattern'], $example ) ) {
+					$examples_valid = false;
+					break;
+				}
+			}
+			if ( ! $examples_valid ) {
+				continue;
+			}
+			$agents[ $key ] = $agent;
+		}
+		if ( $agents ) {
+			$valid[ $id ] = array( 'label' => sanitize_text_field( $item['label'] ), 'markers' => $markers, 'purposes' => $purposes, 'agents' => $agents );
+		}
+	}
+	return $valid;
+}
+
+/**
+ * Checks a bounded user-agent for a registered literal prefilter marker.
+ *
+ * @param string $user_agent Candidate user-agent value.
+ * @return bool Whether any registered marker occurs in the value.
+ */
+function dzcr_companion_marker_matches( $user_agent ) {
+	if ( false === has_filter( 'dzcr_private_companions' ) ) {
+		return false;
+	}
+	try {
+		$companions = apply_filters( 'dzcr_private_companions', array() );
+	} catch ( Throwable $error ) {
+		return false;
+	}
+	foreach ( is_array( $companions ) ? array_slice( $companions, 0, 20, true ) : array() as $companion ) {
+		$markers = is_array( $companion ) && isset( $companion['markers'] ) && is_array( $companion['markers'] ) ? array_slice( $companion['markers'], 0, 32 ) : array();
+		foreach ( $markers as $marker ) {
+			if ( is_string( $marker ) && preg_match( '/^[A-Za-z0-9_-]{3,64}$/D', $marker ) && false !== stripos( $user_agent, $marker ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 /**
@@ -111,7 +204,7 @@ function dzcr_request_may_match_crawler() {
 	}
 	$raw_user_agent = substr( $raw_user_agent, 0, 512 );
 
-	return 1 === preg_match( '/(?:Googlebot|Google-Agent|bingbot|OAI-SearchBot|ChatGPT-User|GPTBot|ClaudeBot|Claude-User|Claude-SearchBot|PerplexityBot|Perplexity-User|meta-externalagent|meta-externalfetcher|meta-webindexer|Applebot|Amazonbot|Amzn-SearchBot|Amzn-User|DuckDuckBot|DuckAssistBot|CCBot)/i', $raw_user_agent );
+	return 1 === preg_match( '/(?:Googlebot|Google-Agent|bingbot|OAI-SearchBot|ChatGPT-User|GPTBot|ClaudeBot|Claude-User|Claude-SearchBot|Claude-Agent|PerplexityBot|Perplexity-User|meta-externalagent|meta-externalfetcher|meta-webindexer|Applebot|Amazonbot|Amzn-SearchBot|Amzn-User|DuckDuckBot|DuckAssistBot|CCBot)/i', $raw_user_agent ) || dzcr_companion_marker_matches( $raw_user_agent );
 }
 
 /**

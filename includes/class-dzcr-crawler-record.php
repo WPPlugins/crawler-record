@@ -480,22 +480,39 @@ class dzcr_Crawler_Record {
 	/**
 	 * Returns the stable purpose identifiers and translated labels used in reports.
 	 *
-	 * Definitions continue to expose translated category labels for backward
-	 * compatibility. Dashboard data uses these fixed identifiers so filtering does
-	 * not depend on the current locale or on presentation copy.
+	 * Definitions expose translated category labels for backward compatibility.
+	 * Registered categories use namespaced identifiers so reports do not
+	 * depend on translated labels for their stable keys.
 	 *
 	 * @since 1.2.0
 	 *
 	 * @return array<string,string> Purpose identifiers mapped to display labels.
 	 */
 	private function agent_category_taxonomy() {
-		return array(
+		$categories = array(
 			'traditional_search'  => __( 'Traditional search', 'crawler-record' ),
 			'ai_search'           => __( 'AI search', 'crawler-record' ),
 			'training_datasets'   => __( 'Training & datasets', 'crawler-record' ),
 			'user_triggered'      => __( 'User-triggered', 'crawler-record' ),
 			'product_improvement' => __( 'Product improvement', 'crawler-record' ),
 		);
+		$active = array();
+		foreach ( $this->get_registry()->flat() as $definition ) {
+			if ( isset( $definition['_dzcr_companion_id'] ) ) {
+				$active[ $definition['_dzcr_companion_id'] ] = true;
+			}
+		}
+		foreach ( dzcr_companion_definitions() as $id => $companion ) {
+			if ( ! isset( $active[ $id ] ) ) {
+				continue;
+			}
+			foreach ( $companion['purposes'] as $key => $label ) {
+				if ( count( $categories ) < 20 && ! isset( $categories[ $key ] ) && ! in_array( $label, $categories, true ) ) {
+					$categories[ $key ] = $label;
+				}
+			}
+		}
+		return $categories;
 	}
 
 	/**
@@ -522,7 +539,7 @@ class dzcr_Crawler_Record {
 
 	/**
 	 * Formats crawler-purpose labels for placement beneath an agent name.
-	 * Individual bordered badges make adjacent categories visually distinct.
+	 * Individual bordered badges visually distinguish adjacent categories.
 	 *
 	 * @since 1.2.0
 	 *
@@ -962,7 +979,7 @@ class dzcr_Crawler_Record {
 		if ( false !== has_filter( 'dzcr_agent_groups' ) ) {
 			return true;
 		}
-		return 1 === preg_match( '/(?:Googlebot|Google-Agent|bingbot|OAI-SearchBot|ChatGPT-User|GPTBot|ClaudeBot|Claude-User|Claude-SearchBot|PerplexityBot|Perplexity-User|meta-externalagent|meta-externalfetcher|meta-webindexer|Applebot|Amazonbot|Amzn-SearchBot|Amzn-User|DuckDuckBot|DuckAssistBot|CCBot)/i', $ua );
+		return 1 === preg_match( '/(?:Googlebot|Google-Agent|bingbot|OAI-SearchBot|ChatGPT-User|GPTBot|ClaudeBot|Claude-User|Claude-SearchBot|Claude-Agent|PerplexityBot|Perplexity-User|meta-externalagent|meta-externalfetcher|meta-webindexer|Applebot|Amazonbot|Amzn-SearchBot|Amzn-User|DuckDuckBot|DuckAssistBot|CCBot)/i', $ua ) || dzcr_companion_marker_matches( $ua );
 	}
 
 
@@ -2530,7 +2547,8 @@ class dzcr_Crawler_Record {
 
     /**
      * Renders a retained-activity dashboard and supplies its external script data.
-	 * Aggregate charts always use their complete rolling-window data. Main-table
+     * Cards and aggregate charts use their complete rolling-window data, while
+     * unique URLs use retained history. Cards remain usable without JavaScript. Main-table
 	 * filters consume only localized description metadata and never alter the
 	 * dashboard records, aggregates, headings, URL summaries, or totals.
      *
@@ -2638,7 +2656,6 @@ class dzcr_Crawler_Record {
 		$purpose_chart_labels = $this->agent_category_taxonomy();
 
         $dashboard_config = [
-            'summary'  => 'main' === $mode ? DZCR_Monthly_Report::calculate( array( 'aggregates' => $aggregates, 'states' => $agent_states ) ) : null,
             'mode'     => $mode,
             'records'  => $records,
 			'aggregates' => $aggregates,
@@ -2747,6 +2764,25 @@ class dzcr_Crawler_Record {
 		}
 
 		if ( in_array( $mode, [ 'main', 'agent' ], true ) ) {
+			$card_counts = [ 'visits' => 0, 'urls' => 0, 'successes' => 0, 'redirects' => 0, 'statuses' => 0 ];
+			foreach ( $aggregates as $aggregate ) {
+				$card_counts['visits'] += max( 0, (int) $aggregate['total'] );
+				foreach ( $aggregate['statuses'] as $status => $count ) {
+					$status = (int) $status;
+					$key    = $status >= 200 && $status < 300 ? 'successes' : ( $status >= 300 && $status < 400 ? 'redirects' : ( $status >= 400 && $status < 500 ? 'statuses' : '' ) );
+					if ( '' !== $key ) {
+						$card_counts[ $key ] += max( 0, (int) $count );
+					}
+				}
+			}
+			$unique_urls = [];
+			foreach ( $records as $record ) {
+				$key = wp_json_encode( [ $record['url'], ! empty( $record['query_omitted'] ) ] );
+				if ( is_string( $key ) ) {
+					$unique_urls[ $key ] = true;
+				}
+			}
+			$card_counts['urls'] = count( $unique_urls );
 			if ( $initial_window ) {
 				/* translators: %s: date of the first recorded crawler visit. */
 				$activity_period = sprintf( __( 'Since %s', 'crawler-record' ), wp_date( get_option( 'date_format' ), (int) $first_activity, $timezone ) );
@@ -2774,9 +2810,9 @@ class dzcr_Crawler_Record {
 				}
 				$card_class = ' dzcr-card-' . $card_key;
 				if ( $card_url ) {
-					echo '<a class="dzcr-card dzcr-card-link' . esc_attr( $card_class ) . '" href="' . esc_url( $card_url ) . '"><span class="dzcr-card-label">' . esc_html( $card_label ) . '</span><strong data-dzcr-card="' . esc_attr( $card_key ) . '">0</strong><small class="dzcr-card-context">' . esc_html( $card_context ) . '</small></a>';
+					echo '<a class="dzcr-card dzcr-card-link' . esc_attr( $card_class ) . '" href="' . esc_url( $card_url ) . '"><span class="dzcr-card-label">' . esc_html( $card_label ) . '</span><strong data-dzcr-card="' . esc_attr( $card_key ) . '">' . esc_html( (string) $card_counts[ $card_key ] ) . '</strong><small class="dzcr-card-context">' . esc_html( $card_context ) . '</small></a>';
 				} else {
-					echo '<div class="dzcr-card' . esc_attr( $card_class ) . '"><span class="dzcr-card-label">' . esc_html( $card_label ) . '</span><strong data-dzcr-card="' . esc_attr( $card_key ) . '">0</strong><small class="dzcr-card-context">' . esc_html( $card_context ) . '</small></div>';
+					echo '<div class="dzcr-card' . esc_attr( $card_class ) . '"><span class="dzcr-card-label">' . esc_html( $card_label ) . '</span><strong data-dzcr-card="' . esc_attr( $card_key ) . '">' . esc_html( (string) $card_counts[ $card_key ] ) . '</strong><small class="dzcr-card-context">' . esc_html( $card_context ) . '</small></div>';
                 }
             }
             echo '</div>';
@@ -3399,6 +3435,14 @@ class dzcr_Crawler_Record {
      */
     public function robots_status_for_agent_path( $agent_key, $path, &$diag = null ) {
 		$agent_key = $this->canonical_agent_key( $agent_key );
+		if ( 'claude_agent' === $agent_key ) {
+			$reason = __( 'Anthropic identifies Claude-Agent as a user-directed hosted browser; its documentation does not specify robots.txt behavior.', 'crawler-record' );
+			if ( is_array( $diag ) ) {
+				$diag['group'] = 'Claude-Agent';
+				$diag['rule']  = $reason;
+			}
+			return [ 'state' => 'info', 'reason' => $reason ];
+		}
         if ( 'perplexity_user' === $agent_key ) {
             $reason = __( 'Perplexity documents that Perplexity-User is user-triggered and generally ignores robots.txt.', 'crawler-record' );
             if ( is_array( $diag ) ) {
@@ -3473,6 +3517,13 @@ class dzcr_Crawler_Record {
 			$diag['source'] = $robots_source ?: '-';
 			$diag['group'] = ! empty( $result['agents'] ) ? implode( ', ', $result['agents'] ) : '(none)';
 			$diag['rule']  = '' !== $result['rule'] ? $result['rule'] : __( 'No matching rule; allowed by default', 'crawler-record' );
+		}
+		if ( 'amazon_searchbot' === $agent_key && ! in_array( 'amzn-searchbot', array_map( 'strtolower', $result['agents'] ), true ) ) {
+			$reason = __( 'Amazon says Amzn-SearchBot may follow other search bots’ rules when its own rules are absent. The applicable fallback is not specified.', 'crawler-record' );
+			if ( is_array( $diag ) ) {
+				$diag['rule'] = $reason;
+			}
+			return [ 'state' => 'info', 'reason' => $reason ];
 		}
 		return $result['allowed']
             ? [ 'state' => 'allowed', 'reason' => 'robots.txt allows' ]

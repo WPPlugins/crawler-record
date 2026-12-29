@@ -4,7 +4,7 @@ Tags: googlebot, gptbot, seo, robots, crawling
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Crawler Record tells you the last time each of the most common search/LLM chatbots visited (Google, ChatGPT, etc) and the pages at which they looked. 
@@ -87,6 +87,16 @@ Several factors contribute, including your website's authority, popularity, inte
 4. The dashboard lists common crawlers from platforms such as Google, Bing, ChatGPT/OpenAI, Claude/Anthropic, and many more.
 
 == Changelog ==
+= 1.4.0 =
+
+* Improved crawler matching and reporting reliability.
+* Added Claude-Agent and separate Applebot mobile and desktop reporting while preserving earlier combined Applebot activity.
+* Shortened the label for earlier Applebot activity.
+* Updated crawler purposes, descriptions, and robots status information.
+* Improved the display of crawler purpose badges.
+* Fixed dashboard visit and response totals to reflect the last 28 days.
+* Show dashboard card totals when JavaScript is unavailable.
+
 = 1.3.0 =
 
 * Monthly email activity totals now cover the entire previous calendar month, while dashboard activity totals and charts cover the rolling last 28 days.

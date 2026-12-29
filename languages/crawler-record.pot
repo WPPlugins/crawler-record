@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: Crawler Record 1.3.0\n"
+"Project-Id-Version: Crawler Record 1.4.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/crawler-record/\n"
-"POT-Creation-Date: 2026-12-15 15:53-0500\n"
+"POT-Creation-Date: 2026-12-29 14:31-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,31 +17,31 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: includes/class-dzcr-crawler-record.php:2696
+#: includes/class-dzcr-crawler-record.php:2713
 msgid ""
 " crawlers: Request a page because a particular person’s action prompted the "
 "service."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2692
+#: includes/class-dzcr-crawler-record.php:2709
 msgid ""
 " crawlers: Request page content that may be used to train models or build "
 "datasets. A recorded visit does not confirm later use."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2700
+#: includes/class-dzcr-crawler-record.php:2717
 msgid ""
 " crawlers: Request page content to evaluate or improve the crawler "
 "provider’s own products and features."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2684
+#: includes/class-dzcr-crawler-record.php:2701
 msgid ""
 " crawlers: Request pages to build or refresh indexes for ranked search "
 "results. A recorded visit does not confirm indexing."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2688
+#: includes/class-dzcr-crawler-record.php:2705
 msgid ""
 " crawlers: Request pages to build or refresh information for AI-generated "
 "answers. A recorded visit does not confirm use in an answer."
@@ -67,7 +67,7 @@ msgid "%s Crawler Report"
 msgstr ""
 
 #. translators: %s: number of unique retained URLs.
-#: includes/class-dzcr-crawler-record.php:1958
+#: includes/class-dzcr-crawler-record.php:1975
 #, php-format
 msgid "%s unique URL"
 msgid_plural "%s unique URLs"
@@ -75,51 +75,51 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of retained visits.
-#: includes/class-dzcr-crawler-record.php:1956
+#: includes/class-dzcr-crawler-record.php:1973
 #, php-format
 msgid "%s visit"
 msgid_plural "%s visits"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-dzcr-crawler-record.php:2500
+#: includes/class-dzcr-crawler-record.php:2517
 msgid "&laquo; Previous"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2711
 #: includes/class-dzcr-monthly-report.php:324
+#: includes/class-dzcr-crawler-record.php:2728
 msgid "181–365 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2708
 #: includes/class-dzcr-monthly-report.php:321
+#: includes/class-dzcr-crawler-record.php:2725
 msgid "29–60 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2709
 #: includes/class-dzcr-monthly-report.php:322
+#: includes/class-dzcr-crawler-record.php:2726
 msgid "61–90 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2710
 #: includes/class-dzcr-monthly-report.php:323
+#: includes/class-dzcr-crawler-record.php:2727
 msgid "91–180 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2678
+#: includes/class-dzcr-crawler-record.php:2695
 msgid ""
 ": No page requests from these crawlers have been recorded since tracking "
 "began, identifying services that have not yet appeared in your visit history."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2674
+#: includes/class-dzcr-crawler-record.php:2691
 msgid ""
 ": These crawlers have recorded visits, but their latest request was more "
 "than 28 days ago, highlighting services that have not checked your pages "
 "lately."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2670
+#: includes/class-dzcr-crawler-record.php:2687
 msgid ""
 ": These crawlers requested a page within the last 28 days, showing which "
 "services have checked your pages recently."
@@ -131,38 +131,43 @@ msgid ""
 "values do not form a single total."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3280
+#: includes/class-dzcr-crawler-record.php:3316
 msgid "AI Training Preference"
 msgstr ""
 
+#: includes/class-dzcr-agent-definitions.php:41
+#: includes/class-dzcr-agent-definitions.php:50
+#: includes/class-dzcr-agent-definitions.php:59
 #: includes/class-dzcr-agent-definitions.php:90
 #: includes/class-dzcr-agent-definitions.php:106
 #: includes/class-dzcr-agent-definitions.php:120
 #: includes/class-dzcr-agent-definitions.php:166
-#: includes/class-dzcr-agent-definitions.php:179
-#: includes/class-dzcr-agent-definitions.php:215
-#: includes/class-dzcr-agent-definitions.php:228
-#: includes/class-dzcr-agent-definitions.php:289
+#: includes/class-dzcr-agent-definitions.php:188
+#: includes/class-dzcr-agent-definitions.php:224
+#: includes/class-dzcr-agent-definitions.php:237
+#: includes/class-dzcr-agent-definitions.php:245
+#: includes/class-dzcr-agent-definitions.php:253
+#: includes/class-dzcr-agent-definitions.php:314
 #: includes/class-dzcr-crawler-record.php:494
 msgid "AI search"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2406
+#: includes/class-dzcr-crawler-record.php:2423
 msgid "About crawler request errors"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2405
+#: includes/class-dzcr-crawler-record.php:2422
 msgid "About redirected crawler visits"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2406
+#: includes/class-dzcr-crawler-record.php:2423
 msgid "About successful crawler visits"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1813
-#: includes/class-dzcr-crawler-record.php:2514
-#: includes/class-dzcr-crawler-record.php:2519
-#: includes/class-dzcr-crawler-record.php:2524
+#: includes/class-dzcr-crawler-record.php:1830
+#: includes/class-dzcr-crawler-record.php:2531
+#: includes/class-dzcr-crawler-record.php:2536
+#: includes/class-dzcr-crawler-record.php:2541
 msgid "About this data"
 msgstr ""
 
@@ -178,51 +183,57 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2325
-#: includes/class-dzcr-crawler-record.php:3633
+#: includes/class-dzcr-crawler-record.php:2342
+#: includes/class-dzcr-crawler-record.php:3684
 msgid "Address is too long- destination not shown."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3872
+#: includes/class-dzcr-crawler-record.php:3923
 msgid "Address not shown because it is unusually long"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3365
+#: includes/class-dzcr-crawler-record.php:3401
 msgid "Address:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1463
-#: includes/class-dzcr-crawler-record.php:1484
+#: includes/class-dzcr-crawler-record.php:1480
+#: includes/class-dzcr-crawler-record.php:1501
 msgid "Agent"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2788
+#: includes/class-dzcr-crawler-record.php:2824
 msgid ""
 "Agents with multiple purposes are counted in each applicable row, so these "
 "values are not parts of a single total."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3767
-#: includes/class-dzcr-crawler-record.php:3782
+#: includes/class-dzcr-crawler-record.php:3818
+#: includes/class-dzcr-crawler-record.php:3833
 msgid "All"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2706
+#: includes/class-dzcr-crawler-record.php:2723
 msgid ""
 "All crawlers with recorded visits have been seen within the last 28 days."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3502
+#: includes/class-dzcr-crawler-record.php:3553
 msgid "Allowed"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3445
+#: includes/class-dzcr-crawler-record.php:3489
 msgid ""
 "Amazon documents that Amzn-User is user-triggered and may not follow all "
 "robots.txt directives."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:254
+#: includes/class-dzcr-crawler-record.php:3522
+msgid ""
+"Amazon says Amzn-SearchBot may follow other search bots’ rules when its own "
+"rules are absent. The applicable fallback is not specified."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:279
 msgid ""
 "Amazon uses Amazonbot to improve its products and services, provide "
 "customers with more accurate information, and potentially train Amazon AI "
@@ -230,18 +241,31 @@ msgid ""
 "user-triggered agents."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:261
+#: includes/class-dzcr-agent-definitions.php:286
 msgid ""
 "Amazon uses Amzn-SearchBot to improve search experiences in products and "
 "services such as Alexa and make web content eligible to appear there. Amazon "
 "says it is not used for generative AI model training."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:268
+#: includes/class-dzcr-agent-definitions.php:293
 msgid ""
 "Amazon uses Amzn-User to fetch current web information for user-initiated "
 "actions, such as answering an Alexa question. It does not perform automatic "
 "crawling for generative AI model training."
+msgstr ""
+
+#: includes/class-dzcr-crawler-record.php:3439
+msgid ""
+"Anthropic identifies Claude-Agent as a user-directed hosted browser; its "
+"documentation does not specify robots.txt behavior."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:174
+msgid ""
+"Anthropic uses Claude-Agent for hosted browsers that navigate websites to "
+"carry out tasks requested by users. It is distinct from Claude-User and "
+"Anthropic’s automatic crawlers."
 msgstr ""
 
 #: includes/class-dzcr-agent-definitions.php:167
@@ -265,14 +289,19 @@ msgid ""
 "from Claude search indexing and user-requested page retrieval."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:229
+#: includes/class-dzcr-agent-definitions.php:254
 msgid ""
-"Apple uses Applebot to crawl and index the web for search experiences across "
-"Spotlight, Siri, Safari, and other Apple features. Crawled data may also "
-"support current information and Apple model development."
+"Apple uses this desktop Applebot variant for search crawling. Crawled "
+"content may also support AI answers and Apple foundation model training."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:239
+#: includes/class-dzcr-agent-definitions.php:246
+msgid ""
+"Apple uses this mobile Applebot variant for search crawling. Crawled content "
+"may also support AI answers and Apple foundation model training."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:264
 msgid ""
 "Applebot-Extended is a robots.txt control token, not a page-fetching "
 "crawler. It lets publishers control whether Applebot-collected content may "
@@ -287,7 +316,7 @@ msgid "As of %s"
 msgstr ""
 
 #. translators: %s: maximum retained visits for one crawler.
-#: includes/class-dzcr-crawler-record.php:1970
+#: includes/class-dzcr-crawler-record.php:1987
 #, php-format
 msgid ""
 "At least one crawler has reached the %s-visit history limit, so older "
@@ -298,23 +327,23 @@ msgstr ""
 msgid "Awaiting confirmation"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3050
+#: includes/class-dzcr-crawler-record.php:3086
 msgid "Back to Crawler Record"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1739
+#: includes/class-dzcr-crawler-record.php:1756
 msgid "Below is the latest visit from each crawler tracked by this plugin."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3504
+#: includes/class-dzcr-crawler-record.php:3555
 msgid "Blocked"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:538
+#: includes/class-dzcr-crawler-record.php:555
 msgid "Categories"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2525
+#: includes/class-dzcr-crawler-record.php:2542
 msgid ""
 "Charts include 4xx responses recorded during the last 28 days. The URL "
 "summary and request table use up to 50 of the latest recorded visits for "
@@ -323,7 +352,7 @@ msgid ""
 "but it cannot determine where a crawler discovered each URL."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2520
+#: includes/class-dzcr-crawler-record.php:2537
 msgid ""
 "Charts include redirected visits recorded during the last 28 days. The URL "
 "summary and request table use up to 50 of the latest recorded visits for "
@@ -332,7 +361,7 @@ msgid ""
 "available to the plugin."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2515
+#: includes/class-dzcr-crawler-record.php:2532
 msgid ""
 "Charts include successful visits recorded during the last 28 days. The URL "
 "summary and request table use up to 50 of the latest recorded visits for "
@@ -340,7 +369,7 @@ msgid ""
 "successful request."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2636
+#: includes/class-dzcr-crawler-record.php:2654
 msgid ""
 "Charts summarize matching responses from the last 28 days. The most-frequent "
 "URL list and request table are based on up to 50 latest recorded visits per "
@@ -356,22 +385,22 @@ msgstr ""
 msgid "Choose eligible report recipients."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3787
+#: includes/class-dzcr-crawler-record.php:3838
 msgid "Clear filters"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3790
+#: includes/class-dzcr-crawler-record.php:3841
 msgid "Combine last-seen status and purpose to narrow the crawler table."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:304
+#: includes/class-dzcr-agent-definitions.php:329
 msgid ""
 "Common Crawl uses CCBot to collect web pages for its open repository of "
 "crawl data. That public dataset is intended for broad access and analysis by "
 "researchers, organizations, and other users."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3384
+#: includes/class-dzcr-crawler-record.php:3420
 msgid "Compare with the shared AI training preference ↓"
 msgstr ""
 
@@ -393,11 +422,11 @@ msgstr ""
 msgid "Confirmed"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3284
+#: includes/class-dzcr-crawler-record.php:3320
 msgid "Could not check preference"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3458
+#: includes/class-dzcr-crawler-record.php:3502
 msgid "Could not generate robots.txt locally"
 msgstr ""
 
@@ -407,40 +436,40 @@ msgid ""
 "before WordPress runs are not included."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2601
+#: includes/class-dzcr-crawler-record.php:2619
 msgid "Crawl Activity — last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2605
+#: includes/class-dzcr-crawler-record.php:2623
 msgid "Crawl activity since first recorded visit"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1749
-#: includes/class-dzcr-crawler-record.php:1784
-#: includes/class-dzcr-crawler-record.php:2460
+#: includes/class-dzcr-crawler-record.php:1766
+#: includes/class-dzcr-crawler-record.php:1801
+#: includes/class-dzcr-crawler-record.php:2477
 msgid "Crawler"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2600
+#: includes/class-dzcr-crawler-record.php:2618
 msgid "Crawler Activity Overview"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2600
+#: includes/class-dzcr-crawler-record.php:2618
 msgid "Crawler Activity — last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1676
-#: includes/class-dzcr-crawler-record.php:1677
-#: includes/class-dzcr-crawler-record.php:3053
-#: includes/class-dzcr-crawler-record.php:3061
+#: includes/class-dzcr-crawler-record.php:1693
+#: includes/class-dzcr-crawler-record.php:1694
+#: includes/class-dzcr-crawler-record.php:3089
+#: includes/class-dzcr-crawler-record.php:3097
 msgid "Crawler Recent Pages"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1385
-#: includes/class-dzcr-crawler-record.php:1615
-#: includes/class-dzcr-crawler-record.php:1616
+#: includes/class-dzcr-crawler-record.php:1402
+#: includes/class-dzcr-crawler-record.php:1632
 #: includes/class-dzcr-crawler-record.php:1633
-#: includes/class-dzcr-crawler-record.php:1697
+#: includes/class-dzcr-crawler-record.php:1650
+#: includes/class-dzcr-crawler-record.php:1714
 msgid "Crawler Record"
 msgstr ""
 
@@ -448,7 +477,7 @@ msgstr ""
 msgid "Crawler Record Settings"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1814
+#: includes/class-dzcr-crawler-record.php:1831
 msgid ""
 "Crawler Record begins collecting information when the plugin is activated, "
 "so earlier visits are not included. Some crawlers visit infrequently and may "
@@ -458,14 +487,14 @@ msgid ""
 msgstr ""
 
 #. translators: %s: Linked __usage_ai-training policy token.
-#: includes/class-dzcr-crawler-record.php:3282
+#: includes/class-dzcr-crawler-record.php:3318
 #, php-format
 msgid ""
 "Crawler Record checks your robots.txt for the shared %s signal, which states "
 "whether matching content may be used to train generative AI."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3352
+#: includes/class-dzcr-crawler-record.php:3388
 msgid "Crawler Record could not check your AI training preference."
 msgstr ""
 
@@ -481,17 +510,17 @@ msgstr ""
 msgid "Crawler mix — %s"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2787
+#: includes/class-dzcr-crawler-record.php:2823
 msgid "Crawler mix — last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1657
-#: includes/class-dzcr-crawler-record.php:2378
+#: includes/class-dzcr-crawler-record.php:1674
+#: includes/class-dzcr-crawler-record.php:2395
 msgid "Crawler request errors (4xx)"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2757
 #: includes/class-dzcr-monthly-report.php:281
+#: includes/class-dzcr-crawler-record.php:2793
 msgid "Crawler visits"
 msgstr ""
 
@@ -499,7 +528,7 @@ msgstr ""
 msgid "Crawler visits and response totals from the previous month"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1461
+#: includes/class-dzcr-crawler-record.php:1478
 msgid "Crawler visits and robots.txt status for this content"
 msgstr ""
 
@@ -509,15 +538,15 @@ msgstr ""
 msgid "Crawler visits by purpose — %s"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2603
+#: includes/class-dzcr-crawler-record.php:2621
 msgid "Crawler visits by purpose — last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2660
+#: includes/class-dzcr-crawler-record.php:2677
 msgid "Crawler visits per day during the last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1746
+#: includes/class-dzcr-crawler-record.php:1763
 msgid "Crawler visits, latest response, and robots.txt status by crawler"
 msgstr ""
 
@@ -526,7 +555,7 @@ msgstr ""
 msgid "Crawlers"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2418
+#: includes/class-dzcr-crawler-record.php:2435
 msgid ""
 "Crawlers cannot read content at a URL that returns a 4xx response. Some of "
 "these responses are expected—for example, when a crawler requests an invalid "
@@ -539,7 +568,7 @@ msgstr ""
 msgid "Crawlers not seen recently"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2792
+#: includes/class-dzcr-crawler-record.php:2828
 msgid "Crawlers not seen recently — time since latest visit"
 msgstr ""
 
@@ -547,57 +576,57 @@ msgstr ""
 msgid "Current crawler status"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1634
-#: includes/class-dzcr-crawler-record.php:3931
+#: includes/class-dzcr-crawler-record.php:1651
+#: includes/class-dzcr-crawler-record.php:3982
 msgid "Dashboard"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3288
+#: includes/class-dzcr-crawler-record.php:3324
 msgid "Default for unmatched paths:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2328
+#: includes/class-dzcr-crawler-record.php:2345
 msgid "Destination not recorded"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3364
-#: includes/class-dzcr-crawler-record.php:3519
+#: includes/class-dzcr-crawler-record.php:3400
+#: includes/class-dzcr-crawler-record.php:3570
 msgid "Details"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2655
-#: includes/class-dzcr-crawler-record.php:3563
+#: includes/class-dzcr-crawler-record.php:2672
+#: includes/class-dzcr-crawler-record.php:3614
 msgid "Different site address — not linked"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3290
+#: includes/class-dzcr-crawler-record.php:3326
 msgid "Do not use for AI training"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3932
+#: includes/class-dzcr-crawler-record.php:3983
 msgid "Documentation"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2345
+#: includes/class-dzcr-crawler-record.php:2362
 msgid "Download 2xx CSV"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2346
+#: includes/class-dzcr-crawler-record.php:2363
 msgid "Download 3xx CSV"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2347
+#: includes/class-dzcr-crawler-record.php:2364
 msgid "Download 4xx CSV"
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:290
+#: includes/class-dzcr-agent-definitions.php:315
 msgid ""
 "DuckDuckGo uses DuckAssistBot to gather source material for AI-assisted "
 "answers in Search Assist. This specialized role differs from DuckDuckBot’s "
 "broader work supporting DuckDuckGo’s search indexes."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:282
+#: includes/class-dzcr-agent-definitions.php:307
 msgid ""
 "DuckDuckGo uses DuckDuckBot to build and maintain its own indexes in support "
 "of private search results. It is the general search crawler, distinct from "
@@ -610,11 +639,18 @@ msgstr ""
 msgid "During %s"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2421
+#: includes/class-dzcr-crawler-record.php:2438
 msgid ""
 "Each row is a historical observation of one retained request. The same URL "
 "can appear in more than one report if the site returned different responses "
 "at different times."
+msgstr ""
+
+#: includes/class-dzcr-agent-definitions.php:238
+msgid ""
+"Earlier Applebot visits were recorded together before mobile and desktop "
+"activity was tracked separately. Applebot supports Apple search and may "
+"provide data for AI features and model development."
 msgstr ""
 
 #: includes/class-dzcr-monthly-email.php:376
@@ -625,7 +661,7 @@ msgstr ""
 msgid "Expired"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3774
+#: includes/class-dzcr-crawler-record.php:3825
 msgid "Filter Crawlers"
 msgstr ""
 
@@ -633,31 +669,31 @@ msgstr ""
 msgid "Forbidden"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3427
-#: includes/class-dzcr-crawler-record.php:3431
+#: includes/class-dzcr-crawler-record.php:3471
+#: includes/class-dzcr-crawler-record.php:3475
 msgid ""
 "Google documents that this user-triggered agent generally ignores robots.txt."
 msgstr ""
 
 #: includes/class-dzcr-agent-definitions.php:60
 msgid ""
-"Google documents two rarely used Googlebot user-agent forms: a short "
-"identity and a Mozilla-compatible form. Both serve the same Google Search "
-"crawling and indexing purpose without the current Chromium browser wrapper."
+"Google documents two rarely used Googlebot forms without the current "
+"Chromium browser wrapper. Their crawled content may also support generative "
+"AI search and model training, subject to publisher controls."
 msgstr ""
 
 #: includes/class-dzcr-agent-definitions.php:51
 msgid ""
-"Google uses this desktop crawler to discover and render pages for Google "
-"Search and related search features. It requests the site as a desktop "
-"browser, distinguishing it from the smartphone variant."
+"Google uses this desktop crawler for Search and related features. Crawled "
+"content may also support generative AI search and model training, subject to "
+"publisher controls."
 msgstr ""
 
 #: includes/class-dzcr-agent-definitions.php:42
 msgid ""
-"Google uses this smartphone crawler to discover and render pages for Google "
-"Search and related search features. It represents the mobile device view "
-"used by Google’s mobile-first indexing systems."
+"Google uses this smartphone crawler for Search and related features. Crawled "
+"content may also support generative AI search and model training, subject to "
+"publisher controls."
 msgstr ""
 
 #: includes/class-dzcr-agent-definitions.php:91
@@ -682,9 +718,9 @@ msgid ""
 "automatic Google Search indexing crawler."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1752
-#: includes/class-dzcr-crawler-record.php:1795
-#: includes/class-dzcr-crawler-record.php:1797
+#: includes/class-dzcr-crawler-record.php:1769
+#: includes/class-dzcr-crawler-record.php:1812
+#: includes/class-dzcr-crawler-record.php:1814
 msgid "HTTP Status"
 msgstr ""
 
@@ -694,7 +730,7 @@ msgstr ""
 msgid "Hello %s,"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3299
+#: includes/class-dzcr-crawler-record.php:3335
 msgid "How Google plans to use this signal with Google-Extended"
 msgstr ""
 
@@ -708,66 +744,66 @@ msgid ""
 "your browser:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2754
+#: includes/class-dzcr-crawler-record.php:2790
 msgid "In the last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2758
 #: includes/class-dzcr-monthly-report.php:282
+#: includes/class-dzcr-crawler-record.php:2794
 msgid "In the latest recorded visits"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2156
+#: includes/class-dzcr-crawler-record.php:2173
 msgid "Invalid CSV report."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1751
-#: includes/class-dzcr-crawler-record.php:1788
-#: includes/class-dzcr-crawler-record.php:1791
+#: includes/class-dzcr-crawler-record.php:1768
+#: includes/class-dzcr-crawler-record.php:1805
+#: includes/class-dzcr-crawler-record.php:1808
 msgid "Last Page"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1464
-#: includes/class-dzcr-crawler-record.php:1485
-#: includes/class-dzcr-crawler-record.php:1750
-#: includes/class-dzcr-crawler-record.php:1787
-#: includes/class-dzcr-crawler-record.php:1790
+#: includes/class-dzcr-crawler-record.php:1481
+#: includes/class-dzcr-crawler-record.php:1502
+#: includes/class-dzcr-crawler-record.php:1767
+#: includes/class-dzcr-crawler-record.php:1804
+#: includes/class-dzcr-crawler-record.php:1807
 msgid "Last Seen"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1478
-#: includes/class-dzcr-crawler-record.php:1777
+#: includes/class-dzcr-crawler-record.php:1495
+#: includes/class-dzcr-crawler-record.php:1794
 msgid "Last UA string"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3807
+#: includes/class-dzcr-crawler-record.php:3858
 msgid "Last recorded more than 28 days ago"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3776
+#: includes/class-dzcr-crawler-record.php:3827
 msgid "Last seen"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3845
+#: includes/class-dzcr-crawler-record.php:3896
 msgid "Last seen status key"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3846
+#: includes/class-dzcr-crawler-record.php:3897
 msgid "Last seen:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3848
+#: includes/class-dzcr-crawler-record.php:3899
 msgid "Last visit over 28 days ago"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1454
+#: includes/class-dzcr-crawler-record.php:1471
 msgid ""
 "Latest recorded request to this content matching each tracked crawler user-"
 "agent. robots.txt status evaluates this URL path without making an external "
 "request."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3116
+#: includes/class-dzcr-crawler-record.php:3152
 msgid "Latest recorded visits from this crawler, newest first"
 msgstr ""
 
@@ -775,12 +811,12 @@ msgstr ""
 msgid "Latest report attempt:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3567
+#: includes/class-dzcr-crawler-record.php:3618
 msgid "Leads to another site — opens in a new tab"
 msgstr ""
 
 #. translators: %s: link to the plugin usage guide on the developer website.
-#: includes/class-dzcr-crawler-record.php:1720
+#: includes/class-dzcr-crawler-record.php:1737
 #, php-format
 msgid "Learn %s."
 msgstr ""
@@ -789,30 +825,30 @@ msgstr ""
 msgid "Link unavailable"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2654
-#: includes/class-dzcr-crawler-record.php:3558
+#: includes/class-dzcr-crawler-record.php:2671
+#: includes/class-dzcr-crawler-record.php:3609
 msgid "Long address — shortened and not linked"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3517
+#: includes/class-dzcr-crawler-record.php:3568
 msgid "Matched group"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3367
+#: includes/class-dzcr-crawler-record.php:3403
 msgid "Matched rule:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3288
-#: includes/class-dzcr-crawler-record.php:3291
+#: includes/class-dzcr-crawler-record.php:3324
+#: includes/class-dzcr-crawler-record.php:3327
 msgid "May be used for AI training"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3437
-#: includes/class-dzcr-crawler-record.php:3441
+#: includes/class-dzcr-crawler-record.php:3481
+#: includes/class-dzcr-crawler-record.php:3485
 msgid "Meta documents that this user-requested crawler may bypass robots.txt."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:208
+#: includes/class-dzcr-agent-definitions.php:217
 msgid ""
 "Meta uses this agent to fetch an individual page at a user’s request and to "
 "support functions such as evaluating and improving agentic AI navigation. It "
@@ -820,14 +856,14 @@ msgid ""
 "crawler."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:201
+#: includes/class-dzcr-agent-definitions.php:210
 msgid ""
 "Meta uses this crawler to collect public web content for purposes that "
 "include training foundation AI models and improving products by indexing "
 "content directly. It is distinct from user-triggered fetching."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:216
+#: includes/class-dzcr-agent-definitions.php:225
 msgid ""
 "Meta uses this crawler to index public web content for search and discovery "
 "experiences in Meta products. Its search-indexing role is separate from AI "
@@ -838,9 +874,7 @@ msgstr ""
 msgid ""
 "Microsoft uses Bingbot to collect content for traditional search, AI "
 "grounding, and potential generative-AI training. Bing documents browser-"
-"shaped and shorter forms for this identity; it also lists the same strings "
-"for BingPreview, so user-agent matching alone cannot distinguish those "
-"requests."
+"shaped and shorter forms for this identity."
 msgstr ""
 
 #: includes/class-dzcr-monthly-email.php:354
@@ -851,27 +885,27 @@ msgstr ""
 msgid "Monthly report recipients"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2712
+#: includes/class-dzcr-crawler-record.php:2729
 msgid "More than one year"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2604
+#: includes/class-dzcr-crawler-record.php:2622
 msgid "Most frequent URLs in latest recorded visits"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2611
+#: includes/class-dzcr-crawler-record.php:2629
 msgid "Most frequently reached URLs"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2618
+#: includes/class-dzcr-crawler-record.php:2636
 msgid "Most frequently redirected URLs"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2625
+#: includes/class-dzcr-crawler-record.php:2643
 msgid "Most frequently unavailable URLs"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3506
+#: includes/class-dzcr-crawler-record.php:3557
 msgid "N/A"
 msgstr ""
 
@@ -879,7 +913,7 @@ msgstr ""
 msgid "Never seen"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2501
+#: includes/class-dzcr-crawler-record.php:2518
 msgid "Next &raquo;"
 msgstr ""
 
@@ -887,26 +921,26 @@ msgstr ""
 msgid "Next report:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3286
+#: includes/class-dzcr-crawler-record.php:3322
 msgid "No AI training preference stated"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3317
+#: includes/class-dzcr-crawler-record.php:3353
 msgid "No configured patterns"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2652
+#: includes/class-dzcr-crawler-record.php:2669
 msgid ""
 "No crawler activity has been recorded yet. This chart will begin with the "
 "first recorded visit."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2651
+#: includes/class-dzcr-crawler-record.php:2668
 msgid "No crawler visits are available for this view."
 msgstr ""
 
 #. translators: %s: date of the first recorded crawler visit.
-#: includes/class-dzcr-crawler-record.php:2453
+#: includes/class-dzcr-crawler-record.php:2470
 #, php-format
 msgid "No crawler visits with a 4xx response have been recorded since %s."
 msgstr ""
@@ -915,53 +949,53 @@ msgstr ""
 msgid "No eligible users."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3475
+#: includes/class-dzcr-crawler-record.php:3519
 msgid "No matching rule; allowed by default"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3358
+#: includes/class-dzcr-crawler-record.php:3394
 msgid "No matching rule; may be used for AI training by default"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2442
+#: includes/class-dzcr-crawler-record.php:2459
 msgid ""
 "No redirected crawler visits have been recorded in the available data yet."
 msgstr ""
 
 #. translators: %s: date of the first recorded crawler visit.
-#: includes/class-dzcr-crawler-record.php:2450
+#: includes/class-dzcr-crawler-record.php:2467
 #, php-format
 msgid "No redirected crawler visits have been recorded since %s."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2440
+#: includes/class-dzcr-crawler-record.php:2457
 msgid ""
 "No successful crawler visits have been recorded in the available data yet."
 msgstr ""
 
 #. translators: %s: date of the first recorded crawler visit.
-#: includes/class-dzcr-crawler-record.php:2447
+#: includes/class-dzcr-crawler-record.php:2464
 #, php-format
 msgid "No successful crawler visits have been recorded since %s."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2443
+#: includes/class-dzcr-crawler-record.php:2460
 msgid ""
 "No unsuccessful crawler visits with a 4xx response have been recorded in the "
 "available data yet."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3107
+#: includes/class-dzcr-crawler-record.php:3143
 msgid "No visits have been recorded yet for this crawler."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2677
-#: includes/class-dzcr-crawler-record.php:3770
+#: includes/class-dzcr-crawler-record.php:2694
+#: includes/class-dzcr-crawler-record.php:3821
 msgid "No visits recorded"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3808
-#: includes/class-dzcr-crawler-record.php:3847
+#: includes/class-dzcr-crawler-record.php:3859
+#: includes/class-dzcr-crawler-record.php:3898
 msgid "No visits recorded yet"
 msgstr ""
 
@@ -970,16 +1004,16 @@ msgstr ""
 msgid "Not Yet"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2322
+#: includes/class-dzcr-crawler-record.php:2339
 msgid "Not applicable"
 msgstr ""
 
 #: includes/class-dzcr-admin-presenter.php:73
-#: includes/class-dzcr-crawler-record.php:2653
+#: includes/class-dzcr-crawler-record.php:2670
 msgid "Not recorded"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3808
+#: includes/class-dzcr-crawler-record.php:3859
 msgid "Not recorded since tracking began"
 msgstr ""
 
@@ -987,9 +1021,9 @@ msgstr ""
 msgid "Not scheduled"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2673
-#: includes/class-dzcr-crawler-record.php:3769
-#: includes/class-dzcr-crawler-record.php:3807
+#: includes/class-dzcr-crawler-record.php:2690
+#: includes/class-dzcr-crawler-record.php:3820
+#: includes/class-dzcr-crawler-record.php:3858
 msgid "Not seen recently"
 msgstr ""
 
@@ -997,7 +1031,7 @@ msgstr ""
 msgid "Not selected"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3414
+#: includes/class-dzcr-crawler-record.php:3458
 msgid ""
 "OpenAI documents that ChatGPT-User is user-triggered and robots.txt rules "
 "may not apply."
@@ -1013,65 +1047,66 @@ msgstr ""
 #: includes/class-dzcr-agent-definitions.php:138
 msgid ""
 "OpenAI uses GPTBot to crawl content that may help make its generative AI "
-"foundation models more useful and safe. This training-oriented role is "
-"separate from ChatGPT search indexing and user-requested fetches."
+"foundation models more useful and safe. When both GPTBot and OAI-SearchBot "
+"are allowed, OpenAI may use the results of one crawl for both training and "
+"search."
 msgstr ""
 
 #: includes/class-dzcr-agent-definitions.php:121
 msgid ""
 "OpenAI uses OAI-SearchBot to discover and surface websites in ChatGPT search "
-"results. Its search role is separate from GPTBot’s potential model-training "
-"use and from user-triggered ChatGPT-User requests."
+"results. When both OAI-SearchBot and GPTBot are allowed, OpenAI may use the "
+"results of one crawl for both search and model training."
 msgstr ""
 
 #: includes/class-dzcr-monthly-report.php:325
 msgid "Over 365 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3120
-#: includes/class-dzcr-crawler-record.php:3127
+#: includes/class-dzcr-crawler-record.php:3156
+#: includes/class-dzcr-crawler-record.php:3163
 msgid "Page"
 msgstr ""
 
 #. translators: %d: current page of retained visits.
-#: includes/class-dzcr-crawler-record.php:2431
+#: includes/class-dzcr-crawler-record.php:2448
 #, php-format
 msgid "Page %d"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2656
-#: includes/class-dzcr-crawler-record.php:3554
-#: includes/class-dzcr-crawler-record.php:3640
+#: includes/class-dzcr-crawler-record.php:2673
+#: includes/class-dzcr-crawler-record.php:3605
+#: includes/class-dzcr-crawler-record.php:3691
 msgid "Parameters omitted"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3293
+#: includes/class-dzcr-crawler-record.php:3329
 msgid ""
 "Patterns also cover addresses beginning the same way. The most specific "
 "matching pattern wins."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3403
+#: includes/class-dzcr-crawler-record.php:3447
 msgid ""
 "Perplexity documents that Perplexity-User is user-triggered and generally "
 "ignores robots.txt."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:180
+#: includes/class-dzcr-agent-definitions.php:189
 msgid ""
 "Perplexity uses PerplexityBot to discover websites that can be surfaced and "
 "linked in its search results. It is not used to collect content for training "
 "AI foundation models."
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:187
+#: includes/class-dzcr-agent-definitions.php:196
 msgid ""
 "Perplexity uses this agent when a user’s question prompts a live page fetch "
 "for an accurate, linked answer. It is not an automatic search crawler or an "
 "AI model-training crawler."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3231
+#: includes/class-dzcr-crawler-record.php:3267
 msgid "Physical /robots.txt"
 msgstr ""
 
@@ -1081,13 +1116,13 @@ msgstr ""
 msgid "Please Confirm: Monthly Crawler Record Reports - %s"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1816
+#: includes/class-dzcr-crawler-record.php:1833
 msgid "Plugin version"
 msgstr ""
 
-#: includes/class-dzcr-agent-definitions.php:200
-#: includes/class-dzcr-agent-definitions.php:207
-#: includes/class-dzcr-agent-definitions.php:253
+#: includes/class-dzcr-agent-definitions.php:209
+#: includes/class-dzcr-agent-definitions.php:216
+#: includes/class-dzcr-agent-definitions.php:278
 #: includes/class-dzcr-crawler-record.php:497
 msgid "Product improvement"
 msgstr ""
@@ -1096,16 +1131,16 @@ msgstr ""
 msgid "Provider"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3299
+#: includes/class-dzcr-crawler-record.php:3335
 msgid "Provider-specific controls may differ."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3781
 #: includes/class-dzcr-monthly-report.php:304
+#: includes/class-dzcr-crawler-record.php:3832
 msgid "Purpose"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3077
+#: includes/class-dzcr-crawler-record.php:3113
 msgid "Read the official crawler documentation"
 msgstr ""
 
@@ -1117,19 +1152,19 @@ msgstr ""
 msgid "Receive reports"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1754
-#: includes/class-dzcr-crawler-record.php:1802
-#: includes/class-dzcr-crawler-record.php:1804
+#: includes/class-dzcr-crawler-record.php:1771
+#: includes/class-dzcr-crawler-record.php:1819
+#: includes/class-dzcr-crawler-record.php:1821
 msgid "Recent Pages"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1738
+#: includes/class-dzcr-crawler-record.php:1755
 msgid "Recent Visits by Crawler"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2669
-#: includes/class-dzcr-crawler-record.php:3768
-#: includes/class-dzcr-crawler-record.php:3806
+#: includes/class-dzcr-crawler-record.php:2686
+#: includes/class-dzcr-crawler-record.php:3819
+#: includes/class-dzcr-crawler-record.php:3857
 msgid "Recently active"
 msgstr ""
 
@@ -1141,53 +1176,53 @@ msgstr ""
 msgid "Recipients saved."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3806
+#: includes/class-dzcr-crawler-record.php:3857
 msgid "Recorded within the last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3638
+#: includes/class-dzcr-crawler-record.php:3689
 msgid "Redirect Destination."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2463
+#: includes/class-dzcr-crawler-record.php:2480
 msgid "Redirect destination"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2616
+#: includes/class-dzcr-crawler-record.php:2634
 msgid "Redirect response details"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2614
+#: includes/class-dzcr-crawler-record.php:2632
 msgid "Redirected crawler visits"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1649
-#: includes/class-dzcr-crawler-record.php:2377
+#: includes/class-dzcr-crawler-record.php:1666
+#: includes/class-dzcr-crawler-record.php:2394
 msgid "Redirected crawler visits (3xx)"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1650
+#: includes/class-dzcr-crawler-record.php:1667
 msgid "Redirected visits (3xx)"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2617
+#: includes/class-dzcr-crawler-record.php:2635
 msgid "Redirected visits by purpose — last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2619
+#: includes/class-dzcr-crawler-record.php:2637
 msgid "Redirected visits since first recorded visit"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2615
+#: includes/class-dzcr-crawler-record.php:2633
 msgid "Redirected visits — last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2760
 #: includes/class-dzcr-monthly-report.php:284
+#: includes/class-dzcr-crawler-record.php:2796
 msgid "Redirects (3xx)"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2414
+#: includes/class-dzcr-crawler-record.php:2431
 msgid ""
 "Redirects are often intentional, especially after a page moves or a URL "
 "changes. Outdated links, incorrect destinations, or chains of several "
@@ -1195,17 +1230,17 @@ msgid ""
 "efficiently."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3655
+#: includes/class-dzcr-crawler-record.php:3706
 msgid "Redirects to:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2506
+#: includes/class-dzcr-crawler-record.php:2523
 msgid "Report pagination"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1658
-#: includes/class-dzcr-crawler-record.php:2761
 #: includes/class-dzcr-monthly-report.php:285
+#: includes/class-dzcr-crawler-record.php:1675
+#: includes/class-dzcr-crawler-record.php:2797
 msgid "Request errors (4xx)"
 msgstr ""
 
@@ -1213,7 +1248,7 @@ msgstr ""
 msgid "Request not supported."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2462
+#: includes/class-dzcr-crawler-record.php:2479
 msgid "Requested URL"
 msgstr ""
 
@@ -1225,29 +1260,29 @@ msgstr ""
 msgid "Resend invitation"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2464
+#: includes/class-dzcr-crawler-record.php:2481
 msgid "Response"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2602
+#: includes/class-dzcr-crawler-record.php:2620
 msgid "Response codes — last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2623
+#: includes/class-dzcr-crawler-record.php:2641
 msgid "Response details"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2659
+#: includes/class-dzcr-crawler-record.php:2676
 msgid "Response-code distribution for crawler visits during the last 28 days"
 msgstr ""
 
 #. translators: 1: retained visit count, 2: unique URL count, 3: oldest retained date, 4: newest retained date.
-#: includes/class-dzcr-crawler-record.php:1962
+#: includes/class-dzcr-crawler-record.php:1979
 #, php-format
 msgid "Retained detail: %1$s across %2$s, from %3$s through %4$s."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2415
+#: includes/class-dzcr-crawler-record.php:2432
 msgid ""
 "Review the most frequently redirected URLs and, when available, their "
 "destinations. Confirm that each crawler is being sent to the page you "
@@ -1256,7 +1291,7 @@ msgid ""
 "a starting point for further investigation."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2419
+#: includes/class-dzcr-crawler-record.php:2436
 msgid ""
 "Review the most frequently requested URLs and the response shown for each "
 "one. If a page should still be available, open the URL to confirm the "
@@ -1266,18 +1301,23 @@ msgid ""
 "intentionally blocked, no action may be needed."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2411
+#: includes/class-dzcr-crawler-record.php:2428
 msgid ""
 "Review this report to confirm that crawlers are reaching the content you "
 "expect. If an important page is missing, check whether the crawler has "
 "visited recently and whether your robots.txt rules allow access."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3468
+#: includes/class-dzcr-crawler-record.php:3512
 msgid "Robots evaluation could not be completed."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3518
+#: includes/class-dzcr-agent-definitions.php:90
+#: includes/class-dzcr-agent-definitions.php:263
+msgid "Robots-only"
+msgstr ""
+
+#: includes/class-dzcr-crawler-record.php:3569
 msgid "Rule"
 msgstr ""
 
@@ -1285,7 +1325,7 @@ msgstr ""
 msgid "Save recipients"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1716
+#: includes/class-dzcr-crawler-record.php:1733
 msgid ""
 "See when known search-engine and AI crawlers visit your site, which pages "
 "they request, and how your site responds. Use this dashboard to understand "
@@ -1322,31 +1362,31 @@ msgid "Share"
 msgstr ""
 
 #. translators: 1: number of visible crawler rows; 2: total crawler rows.
-#: includes/class-dzcr-crawler-record.php:2665
+#: includes/class-dzcr-crawler-record.php:2682
 #, php-format
 msgid "Showing %1$d of %2$d crawlers."
 msgstr ""
 
 #. translators: %s: date of the first recorded crawler visit.
-#: includes/class-dzcr-crawler-record.php:2743
+#: includes/class-dzcr-crawler-record.php:2760
 #, php-format
 msgid "Showing activity since the first recorded crawler visit on %s."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2704
-#: includes/class-dzcr-crawler-record.php:2738
+#: includes/class-dzcr-crawler-record.php:2721
+#: includes/class-dzcr-crawler-record.php:2755
 msgid ""
 "Showing crawler visits and response codes from the last 28 days, plus the "
 "current age distribution of crawlers whose latest recorded visit is older "
 "than 28 days."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3298
+#: includes/class-dzcr-crawler-record.php:3334
 msgid "Signal:"
 msgstr ""
 
 #. translators: %s: date of the first recorded crawler visit.
-#: includes/class-dzcr-crawler-record.php:2752
+#: includes/class-dzcr-crawler-record.php:2788
 #, php-format
 msgid "Since %s"
 msgstr ""
@@ -1363,12 +1403,12 @@ msgid ""
 "configuration."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3516
+#: includes/class-dzcr-crawler-record.php:3567
 msgid "Source"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3297
-#: includes/class-dzcr-crawler-record.php:3366
+#: includes/class-dzcr-crawler-record.php:3333
+#: includes/class-dzcr-crawler-record.php:3402
 msgid "Source:"
 msgstr ""
 
@@ -1376,10 +1416,10 @@ msgstr ""
 msgid "Stale"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3119
-#: includes/class-dzcr-crawler-record.php:3126
-#: includes/class-dzcr-monthly-email.php:376
 #: includes/class-dzcr-monthly-report.php:317
+#: includes/class-dzcr-monthly-email.php:376
+#: includes/class-dzcr-crawler-record.php:3155
+#: includes/class-dzcr-crawler-record.php:3162
 msgid "Status"
 msgstr ""
 
@@ -1387,59 +1427,59 @@ msgstr ""
 msgid "Stop monthly reports?"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2759
 #: includes/class-dzcr-monthly-report.php:283
+#: includes/class-dzcr-crawler-record.php:2795
 msgid "Success (2xx)"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2607
+#: includes/class-dzcr-crawler-record.php:2625
 msgid "Successful crawler visits"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1641
-#: includes/class-dzcr-crawler-record.php:2376
+#: includes/class-dzcr-crawler-record.php:1658
+#: includes/class-dzcr-crawler-record.php:2393
 msgid "Successful crawler visits (2xx)"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2609
+#: includes/class-dzcr-crawler-record.php:2627
 msgid "Successful response details"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1642
+#: includes/class-dzcr-crawler-record.php:1659
 msgid "Successful visits (2xx)"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2610
+#: includes/class-dzcr-crawler-record.php:2628
 msgid "Successful visits by purpose — last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2410
+#: includes/class-dzcr-crawler-record.php:2427
 msgid ""
 "Successful visits show that crawlers can access and read these pages on your "
 "site. This is normally a positive result and usually does not require any "
 "action."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2612
+#: includes/class-dzcr-crawler-record.php:2630
 msgid "Successful visits since first recorded visit"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2608
+#: includes/class-dzcr-crawler-record.php:2626
 msgid "Successful visits — last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3296
+#: includes/class-dzcr-crawler-record.php:3332
 msgid "Technical details"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1717
+#: includes/class-dzcr-crawler-record.php:1734
 msgid ""
 "The activity summaries and charts use a rolling 28-day window. Use the "
 "controls above the crawler table to narrow its rows by last-seen status and "
 "purpose."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3062
+#: includes/class-dzcr-crawler-record.php:3098
 msgid ""
 "The recent-pages link is invalid or has expired. Please return to the main "
 "Crawler Record page and try again."
@@ -1453,39 +1493,39 @@ msgstr ""
 msgid "The report helps you stay informed about:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3054
+#: includes/class-dzcr-crawler-record.php:3090
 msgid "The requested crawler could not be found."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2409
+#: includes/class-dzcr-crawler-record.php:2426
 msgid ""
 "These are requests that your site completed successfully. A 2xx response "
 "usually means the crawler was able to reach the requested page, post, or "
 "file as intended."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2417
+#: includes/class-dzcr-crawler-record.php:2434
 msgid ""
 "These requests did not return the page or file the crawler requested. A 4xx "
 "response commonly means the URL was not found, access was denied, or the "
 "request could not be accepted."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2413
+#: includes/class-dzcr-crawler-record.php:2430
 msgid ""
 "These requests returned a 3xx response. Most indicate that the crawler "
 "should use another address; 304 Not Modified means its cached copy is still "
 "valid and has no redirect destination."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3084
+#: includes/class-dzcr-crawler-record.php:3120
 msgid ""
 "This crawler has no recorded activity in the last 28 days. Its older "
 "recorded visits remain available in the Recent Pages table below."
 msgstr ""
 
 #. translators: %s: maximum retained visits for one crawler.
-#: includes/class-dzcr-crawler-record.php:1967
+#: includes/class-dzcr-crawler-record.php:1984
 #, php-format
 msgid ""
 "This crawler has reached the %s-visit history limit, so older visits may no "
@@ -1498,14 +1538,14 @@ msgid ""
 "invitation."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3824
+#: includes/class-dzcr-crawler-record.php:3875
 msgid ""
 "This overview groups visit-tracked crawlers by when they were last recorded "
 "on your site."
 msgstr ""
 
 #. translators: %s: URL to the WordPress Reading settings page.
-#: includes/class-dzcr-crawler-record.php:3167
+#: includes/class-dzcr-crawler-record.php:3203
 #, php-format
 msgid ""
 "This preference asks compliant search engines not to index the site; it is "
@@ -1520,8 +1560,8 @@ msgid ""
 "Monthly totals may be incomplete."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3301
-#: includes/class-dzcr-crawler-record.php:3369
+#: includes/class-dzcr-crawler-record.php:3337
+#: includes/class-dzcr-crawler-record.php:3405
 msgid ""
 "This states your preference; it does not block access or guarantee "
 "compliance."
@@ -1531,7 +1571,7 @@ msgstr ""
 msgid "Time since latest visit"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3302
+#: includes/class-dzcr-crawler-record.php:3338
 msgid ""
 "To see how this preference applies to a particular post or page, open that "
 "content in WordPress and view its Crawler Record panel."
@@ -1541,55 +1581,62 @@ msgstr ""
 #: includes/class-dzcr-agent-definitions.php:50
 #: includes/class-dzcr-agent-definitions.php:59
 #: includes/class-dzcr-agent-definitions.php:106
-#: includes/class-dzcr-agent-definitions.php:228
-#: includes/class-dzcr-agent-definitions.php:260
-#: includes/class-dzcr-agent-definitions.php:281
+#: includes/class-dzcr-agent-definitions.php:237
+#: includes/class-dzcr-agent-definitions.php:245
+#: includes/class-dzcr-agent-definitions.php:253
+#: includes/class-dzcr-agent-definitions.php:285
+#: includes/class-dzcr-agent-definitions.php:306
 #: includes/class-dzcr-crawler-record.php:493
 msgid "Traditional search"
 msgstr ""
 
+#: includes/class-dzcr-agent-definitions.php:41
+#: includes/class-dzcr-agent-definitions.php:50
+#: includes/class-dzcr-agent-definitions.php:59
 #: includes/class-dzcr-agent-definitions.php:90
 #: includes/class-dzcr-agent-definitions.php:106
 #: includes/class-dzcr-agent-definitions.php:137
 #: includes/class-dzcr-agent-definitions.php:151
-#: includes/class-dzcr-agent-definitions.php:200
-#: includes/class-dzcr-agent-definitions.php:228
-#: includes/class-dzcr-agent-definitions.php:238
+#: includes/class-dzcr-agent-definitions.php:209
+#: includes/class-dzcr-agent-definitions.php:237
+#: includes/class-dzcr-agent-definitions.php:245
 #: includes/class-dzcr-agent-definitions.php:253
-#: includes/class-dzcr-agent-definitions.php:303
+#: includes/class-dzcr-agent-definitions.php:263
+#: includes/class-dzcr-agent-definitions.php:278
+#: includes/class-dzcr-agent-definitions.php:328
 #: includes/class-dzcr-crawler-record.php:495
 msgid "Training & datasets"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2462
-#: includes/class-dzcr-crawler-record.php:2798
+#: includes/class-dzcr-crawler-record.php:2479
+#: includes/class-dzcr-crawler-record.php:2834
 msgid "URL"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2208
+#: includes/class-dzcr-crawler-record.php:2225
 msgid "Unable to generate the CSV download."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2178
+#: includes/class-dzcr-crawler-record.php:2195
 msgid "Unable to open the CSV download."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2758
 #: includes/class-dzcr-monthly-report.php:282
+#: includes/class-dzcr-crawler-record.php:2794
 msgid "Unique URLs"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3470
 #: includes/class-dzcr-crawler-record.php:3514
+#: includes/class-dzcr-crawler-record.php:3565
 msgid "Unknown"
 msgstr ""
 
-#: includes/class-dzcr-monthly-email.php:834
 #: includes/class-dzcr-monthly-report.php:339
+#: includes/class-dzcr-monthly-email.php:834
 msgid "Unsubscribe"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2621
+#: includes/class-dzcr-crawler-record.php:2639
 msgid "Unsuccessful crawler visits"
 msgstr ""
 
@@ -1597,15 +1644,15 @@ msgstr ""
 msgid "Unsuccessful responses that may need attention"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2624
+#: includes/class-dzcr-crawler-record.php:2642
 msgid "Unsuccessful visits by purpose — last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2626
+#: includes/class-dzcr-crawler-record.php:2644
 msgid "Unsuccessful visits since first recorded visit"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2622
+#: includes/class-dzcr-crawler-record.php:2640
 msgid "Unsuccessful visits — last 28 days"
 msgstr ""
 
@@ -1617,18 +1664,19 @@ msgstr ""
 #: includes/class-dzcr-agent-definitions.php:79
 #: includes/class-dzcr-agent-definitions.php:128
 #: includes/class-dzcr-agent-definitions.php:158
-#: includes/class-dzcr-agent-definitions.php:186
-#: includes/class-dzcr-agent-definitions.php:207
-#: includes/class-dzcr-agent-definitions.php:267
+#: includes/class-dzcr-agent-definitions.php:173
+#: includes/class-dzcr-agent-definitions.php:195
+#: includes/class-dzcr-agent-definitions.php:216
+#: includes/class-dzcr-agent-definitions.php:292
 #: includes/class-dzcr-crawler-record.php:496
 msgid "User-triggered"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1457
+#: includes/class-dzcr-crawler-record.php:1474
 msgid "View Crawler Record dashboard"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1804
+#: includes/class-dzcr-crawler-record.php:1821
 msgid "View Recent Pages"
 msgstr ""
 
@@ -1636,7 +1684,7 @@ msgstr ""
 msgid "View crawler dashboard"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2632
+#: includes/class-dzcr-crawler-record.php:2650
 msgid ""
 "Visit and response totals cover the last 28 days. URL statistics and the "
 "Recent Pages table use up to 50 latest recorded visits and may include older "
@@ -1647,32 +1695,32 @@ msgstr ""
 msgid "Visit site"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2461
+#: includes/class-dzcr-crawler-record.php:2478
 msgid "Visit time"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3118
-#: includes/class-dzcr-crawler-record.php:3125
+#: includes/class-dzcr-crawler-record.php:3154
+#: includes/class-dzcr-crawler-record.php:3161
 msgid "Visited"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3849
+#: includes/class-dzcr-crawler-record.php:3900
 msgid "Visited within the last 28 days"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2798
 #: includes/class-dzcr-monthly-report.php:289
 #: includes/class-dzcr-monthly-report.php:304
+#: includes/class-dzcr-crawler-record.php:2834
 msgid "Visits"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2411
-#: includes/class-dzcr-crawler-record.php:2415
-#: includes/class-dzcr-crawler-record.php:2419
+#: includes/class-dzcr-crawler-record.php:2428
+#: includes/class-dzcr-crawler-record.php:2432
+#: includes/class-dzcr-crawler-record.php:2436
 msgid "What to do:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3823
+#: includes/class-dzcr-crawler-record.php:3874
 msgid "When crawlers last visited"
 msgstr ""
 
@@ -1680,17 +1728,17 @@ msgstr ""
 msgid "Which crawlers are active, stale, or haven’t been seen"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2410
-#: includes/class-dzcr-crawler-record.php:2414
-#: includes/class-dzcr-crawler-record.php:2418
+#: includes/class-dzcr-crawler-record.php:2427
+#: includes/class-dzcr-crawler-record.php:2431
+#: includes/class-dzcr-crawler-record.php:2435
 msgid "Why it matters:"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3164
+#: includes/class-dzcr-crawler-record.php:3200
 msgid "WordPress is discouraging search engines from indexing this site."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3249
+#: includes/class-dzcr-crawler-record.php:3285
 msgid "WordPress virtual robots.txt"
 msgstr ""
 
@@ -1704,24 +1752,24 @@ msgstr ""
 msgid "You do not have permission to change these settings."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1407
+#: includes/class-dzcr-crawler-record.php:1424
 msgid "You do not have permission to view this data."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1695
-#: includes/class-dzcr-crawler-record.php:2151
-#: includes/class-dzcr-crawler-record.php:2372
-#: includes/class-dzcr-crawler-record.php:3042
+#: includes/class-dzcr-crawler-record.php:1712
+#: includes/class-dzcr-crawler-record.php:2168
+#: includes/class-dzcr-crawler-record.php:2389
+#: includes/class-dzcr-crawler-record.php:3078
 msgid "You do not have sufficient permissions to access this page."
 msgstr ""
 
 #. translators: 1: Linked __usage_ai-training policy token. 2: Bold content-specific preference.
-#: includes/class-dzcr-crawler-record.php:3363
+#: includes/class-dzcr-crawler-record.php:3399
 #, php-format
 msgid "Your robots.txt %1$s preference says %2$s"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3355
+#: includes/class-dzcr-crawler-record.php:3391
 msgid "Your robots.txt does not state an AI training preference."
 msgstr ""
 
@@ -1738,15 +1786,15 @@ msgstr ""
 msgid "ago"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2662
+#: includes/class-dzcr-crawler-record.php:2679
 msgid "crawler visit"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2663
+#: includes/class-dzcr-crawler-record.php:2680
 msgid "crawler visits"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1721
+#: includes/class-dzcr-crawler-record.php:1738
 msgid "how to use this plugin"
 msgstr ""
 
@@ -1754,39 +1802,39 @@ msgstr ""
 msgid "manage or stop these emails"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:2661
+#: includes/class-dzcr-crawler-record.php:2678
 msgid "responses"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3297
-#: includes/class-dzcr-crawler-record.php:3366
+#: includes/class-dzcr-crawler-record.php:3333
+#: includes/class-dzcr-crawler-record.php:3402
 msgid "robots.txt"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:1465
-#: includes/class-dzcr-crawler-record.php:1487
-#: includes/class-dzcr-crawler-record.php:1753
-#: includes/class-dzcr-crawler-record.php:1800
-#: includes/class-dzcr-crawler-record.php:3108
+#: includes/class-dzcr-crawler-record.php:1482
+#: includes/class-dzcr-crawler-record.php:1504
+#: includes/class-dzcr-crawler-record.php:1770
+#: includes/class-dzcr-crawler-record.php:1817
+#: includes/class-dzcr-crawler-record.php:3144
 msgid "robots.txt status"
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3354
+#: includes/class-dzcr-crawler-record.php:3390
 msgid "this content has no stated AI training preference."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3357
+#: includes/class-dzcr-crawler-record.php:3393
 msgid "this content may be used for AI training."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3357
+#: includes/class-dzcr-crawler-record.php:3393
 msgid "this content should not be used for AI training."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3351
+#: includes/class-dzcr-crawler-record.php:3387
 msgid "this content’s AI training preference could not be checked."
 msgstr ""
 
-#: includes/class-dzcr-crawler-record.php:3508
+#: includes/class-dzcr-crawler-record.php:3559
 msgid "this user-triggered agent"
 msgstr ""
